@@ -15,9 +15,3 @@ spring:
     bootstrap-servers: ${KAFKA_BROKERS:localhost:19092}
     consumer:
       auto-offset-reset: earliest
-
-hopa:
-  detection:
-    radius-meters: 15
-    min-reporters: 3
-    min-severity: 1.2

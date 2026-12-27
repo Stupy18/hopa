@@ -1,7 +1,7 @@
 # Hopa
 
-A live pothole map of Cluj-Napoca. Cars report the bumps they feel; when three different cars hit the
-same spot, a pothole appears on every open map.
+A live pothole map of Cluj-Napoca. Cars report where they drove and what they felt. When enough cars feel
+the same spot, a pothole appears on every open map. When they stop feeling it, Hopa knows it was repaired.
 
 Project for the Service Oriented Architecture master's course at UBB.
 
@@ -37,6 +37,8 @@ Stop with `docker compose down`. Add `-v` to delete the data too.
 - **Place a pothole**: click **Place a pothole on the map**, then a street, or call
   `POST /api/v1/admin/simulator/potholes`. Six cars drive over it. A white flash is a car feeling
   something; after three different cars the pothole appears inside the dashed circle.
+- **Repair**: click a pothole, then **Repair this road**. Cars drive over it, and after a while the map
+  notices by itself. Place a pothole there again, and Hopa knows that it came back.
 - **Random mode**: new potholes appear at random places on the streets.
 - **PDF report**: log in, zoom to a part of the city and click **Create PDF report of this map view**.
 - **By hand**: in Swagger, call `POST /api/v1/auth/login`, copy the token into **Authorize**, then send
@@ -50,11 +52,13 @@ Stop with `docker compose down`. Add `-v` to delete the data too.
 
 ```mermaid
 flowchart LR
-  B[Browser: Angular + MapLibre] --> N[nginx]
+  B[Browser: shell] --> N[nginx + shell]
+  N --> MM[Map micro frontend]
+  N --> DM[Dashboard micro frontend]
   SIM[Simulator] -- REST --> N
   N -- load balancing --> G1[Gateway 1]
   N --> G2[Gateway 2]
-  G1 & G2 -- bumps.raw --> K[[Kafka]]
+  G1 & G2 -- drives.raw --> K[[Kafka]]
   K --> D[Detection]
   D --> DDB[(PostGIS: detection)]
   D -- potholes.detected --> K
@@ -83,7 +87,10 @@ flowchart LR
 | `backend/report-service` | Takes report jobs from RabbitMQ and stores the PDFs |
 | `functions/report-pdf` | AWS Lambda function that draws the PDF |
 | `backend/contracts` | Event formats and topic names shared by the services |
-| `frontend` | Live map and simulator controls |
+| `frontend/projects/shell` | The page itself: layout, totals, loads the other two |
+| `frontend/projects/map` | Micro frontend: the live map |
+| `frontend/projects/dashboard` | Micro frontend: login, reports, simulator |
+| `frontend/projects/shared` | API client and live data, loaded once for all of them |
 | `infra` | nginx and database setup |
 
 ## Course requirements
@@ -92,17 +99,34 @@ flowchart LR
 | --- | --- |
 | Secured REST API, more than 2 internal microservices | done: `SecurityConfig.java`, detection, road map, simulator |
 | Load balancer and scalable WebSockets | done: `infra/nginx/default.conf`, `LiveSocket.java` (Redis) |
-| Event streaming (Kafka) | done: `BumpController.java`, `BumpListener.java`, `PotholeListener.java` |
+| Event streaming (Kafka) | done: `DriveController.java`, `DriveListener.java`, `PotholeListener.java` |
 | Server-side notifications | done: `LiveSocket.java`, `live-data.ts` |
 | Containers | done: `docker-compose.yml` |
 | Message broker (RabbitMQ) | done: `gateway/ReportController.java`, `ReportWorker.java`, `ReportQueues.java` |
 | FaaS | done: `functions/report-pdf/index.mjs`, called by `ReportMaker.java` |
-| Micro frontends | to do: split map and dashboard |
+| Micro frontends | done: `federation.config.mjs` in each app, `shell/src/app/remote.ts` (Native Federation) |
 | UML and C4 diagrams | to do |
 | Tutorial | to do |
 
 See which gateway answers: the `X-Gateway-Instance` header changes between requests to
 `http://localhost:8080/api/v1/potholes`.
+
+## How a pothole is recognised
+
+A phone sends short pieces of road with the bumps felt on them. For every suspicious place, the detector
+counts how many cars drove over it and how many of them felt something:
+
+| Change | Rule |
+| --- | --- |
+| A place becomes a pothole | 3 different cars felt it, and they are at least 20% of all cars there |
+| A false alarm is forgotten | 20 cars drove by and the first rule is still not true |
+| A pothole counts as repaired | So many cars in a row felt nothing that it cannot be luck (8 cars if usually 80% feel it) |
+
+The rules are in `Spot.java`. With simulated traffic (2000 cars, 10 minutes at 15x speed, a made-up street
+grid with 60 hidden potholes and random false alarms), it found all 60 and showed no fake ones. Only
+counting three cars, as the first version did, showed 85 fake ones on the same traffic.
+
+Drivers are not identified: the gateway replaces the login name with a code that changes every day.
 
 ## Kafka or RabbitMQ?
 
@@ -124,10 +148,15 @@ Run the services in Docker and the web app on your PC (Node 24):
 ```
 cd frontend
 npm install
-npm start
+npm start                 # shell on http://localhost:4200
+npm run start:map         # map alone on http://localhost:4201
+npm run start:dashboard   # dashboard alone on http://localhost:4202
 ```
 
-It opens on http://localhost:4200 and uses the API on port 8080.
+Start only the one you work on. Everything else comes from Docker on port 8080.
+
+Each micro frontend has its own container and can be updated alone:
+`docker compose up -d --build dashboard-mfe`. If one is down, the others keep working.
 Backend tests: `mvn verify` in `backend` (Java 21).
 
 Map: © OpenStreetMap contributors, tiles by OpenFreeMap.

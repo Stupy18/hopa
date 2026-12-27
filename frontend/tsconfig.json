@@ -12,7 +12,10 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "target": "ES2022",
-    "module": "preserve"
+    "module": "preserve",
+    "paths": {
+      "@hopa/shared": ["./projects/shared/index.ts"]
+    }
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
@@ -22,7 +25,13 @@
   "files": [],
   "references": [
     {
-      "path": "./tsconfig.app.json"
+      "path": "./projects/shell/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/map/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/dashboard/tsconfig.app.json"
     }
   ]
 }

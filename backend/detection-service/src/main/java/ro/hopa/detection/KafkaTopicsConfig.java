@@ -11,8 +11,8 @@ import ro.hopa.contracts.Topics;
 public class KafkaTopicsConfig {
 
     @Bean
-    NewTopic bumpsTopic() {
-        return TopicBuilder.name(Topics.BUMPS).partitions(3).replicas(1).build();
+    NewTopic drivesTopic() {
+        return TopicBuilder.name(Topics.DRIVES).partitions(3).replicas(1).build();
     }
 
     @Bean

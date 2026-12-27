@@ -5,7 +5,7 @@ import java.util.TreeSet;
 
 /**
  * A simple map grid of 0.001 degrees (about 111 x 76 m in Cluj).
- * The cell is the Kafka key, so bumps from the same street corner stay in order.
+ * The cell is the Kafka key, so the load is spread over the partitions by place.
  */
 public final class GeoCell {
     private static final double SIZE = 0.001;

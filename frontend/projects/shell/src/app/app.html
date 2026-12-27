@@ -1,0 +1,18 @@
+<shell-remote class="map" name="map" component="PotholeMap" label="The map" />
+
+<aside>
+  <header>
+    <h1>Hopa</h1>
+    <span class="live" [class.off]="!live.connected()">{{ live.connected() ? 'Live' : 'Connecting' }}</span>
+  </header>
+  <p class="total"><b>{{ counts().total }}</b> {{ counts().total === 1 ? 'pothole' : 'potholes' }} in Cluj</p>
+  <ul>
+    <li class="mild">Mild <b>{{ counts().mild }}</b></li>
+    <li class="bad">Bad <b>{{ counts().bad }}</b></li>
+    <li class="severe">Severe <b>{{ counts().severe }}</b></li>
+  </ul>
+  @if (counts().repaired > 0) {
+    <p class="repaired">Repaired <b>{{ counts().repaired }}</b></p>
+  }
+  <shell-remote name="dashboard" component="Dashboard" label="The dashboard" />
+</aside>

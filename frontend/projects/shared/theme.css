@@ -1,0 +1,22 @@
+:root {
+  --asphalt: #17191c;
+  --panel: rgb(29 32 36 / 0.94);
+  --line: #3b4047;
+  --text: #f1f2f3;
+  --muted: #a9b0b8;
+  --paint: #f5b81f;
+  --mild: #ffd84d;
+  --bad: #ff9130;
+  --severe: #ff4d4d;
+  --repaired: #4ade80;
+  color-scheme: dark;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--asphalt);
+  color: var(--text);
+}

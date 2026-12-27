@@ -93,6 +93,23 @@ public class AdminController {
                 .body(JsonNode.class);
     }
 
+    public record RepairRequest(
+            @NotNull @DecimalMin("-90") @DecimalMax("90") Double lat,
+            @NotNull @DecimalMin("-180") @DecimalMax("180") Double lon) {
+    }
+
+    @Operation(summary = "Repair the road at a pothole",
+            description = "Only in TRAFFIC mode. Some cars are sent over it. The system is not told: it notices "
+                    + "the repair by itself when no car feels the pothole any more.")
+    @PostMapping("/simulator/repairs")
+    public JsonNode repair(@Valid @RequestBody RepairRequest request) {
+        return services.simulator().post().uri("/internal/simulator/repairs")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(JsonNode.class);
+    }
+
     @Operation(summary = "Stop the simulator and delete all bumps and potholes")
     @DeleteMapping("/data")
     @ResponseStatus(HttpStatus.NO_CONTENT)

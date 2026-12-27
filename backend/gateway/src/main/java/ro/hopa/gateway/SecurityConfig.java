@@ -38,7 +38,7 @@ public class SecurityConfig {
                         .requestMatchers("/ws", "/error", "/actuator/health").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/bumps/**").hasAnyRole("DRIVER", "SIMULATOR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/bumps", "/api/v1/drives").hasAnyRole("DRIVER", "SIMULATOR", "ADMIN")
                         .requestMatchers("/api/v1/reports/**").hasAnyRole("DRIVER", "ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth

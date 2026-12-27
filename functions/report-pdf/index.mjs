@@ -26,6 +26,7 @@ const LEVELS = [
   { name: 'Bad', from: 2.5, color: '#e87510' },
   { name: 'Mild', from: 0, color: '#d9a900' },
 ];
+const REPAIRED = '#1f8a4c';
 const levelOf = (pothole) => LEVELS.find((level) => pothole.severity >= level.from);
 
 const dateTime = new Intl.DateTimeFormat('en-GB', {
@@ -49,10 +50,11 @@ function render(job, potholes, streets) {
   });
   doc.registerFont('regular', REGULAR).registerFont('bold', BOLD);
 
-  const worstFirst = [...potholes].sort((a, b) => b.severity - a.severity || b.reports - a.reports);
+  const repaired = potholes.filter((p) => p.status === 'REPAIRED');
+  const worstFirst = potholes.filter((p) => p.status !== 'REPAIRED').sort((a, b) => b.severity - a.severity || b.reports - a.reports);
   drawHeader(doc, job);
-  drawSummary(doc, worstFirst);
-  drawMap(doc, job, worstFirst, streets);
+  drawSummary(doc, worstFirst, repaired);
+  drawMap(doc, job, worstFirst, repaired, streets);
   drawTable(doc, worstFirst, streets);
   drawFooters(doc);
   doc.end();
@@ -68,7 +70,7 @@ function drawHeader(doc, job) {
     .text(`${dateTime.format(new Date(job.requestedAt))}. Area: ${size}.`, { paragraphGap: 14 });
 }
 
-function drawSummary(doc, potholes) {
+function drawSummary(doc, potholes, repaired) {
   const y = doc.y;
   const cells = [
     { label: potholes.length === 1 ? 'pothole' : 'potholes', count: potholes.length, color: INK },
@@ -77,6 +79,7 @@ function drawSummary(doc, potholes) {
       count: potholes.filter((p) => levelOf(p) === level).length,
       color: level.color,
     })),
+    { label: 'repaired', count: repaired.length, color: REPAIRED },
   ];
   cells.forEach((cell, i) => {
     const x = MARGIN + (i * WIDTH) / cells.length;
@@ -86,7 +89,7 @@ function drawSummary(doc, potholes) {
   doc.y = y + 56;
 }
 
-function drawMap(doc, job, potholes, streets) {
+function drawMap(doc, job, potholes, repaired, streets) {
   const top = doc.y;
   const shrink = Math.cos((((job.minLat + job.maxLat) / 2) * Math.PI) / 180);
   const scale = Math.min(WIDTH / ((job.maxLon - job.minLon) * shrink), MAP_HEIGHT / (job.maxLat - job.minLat));
@@ -103,6 +106,9 @@ function drawMap(doc, job, potholes, streets) {
   }
   if (streets.length > 0) doc.lineWidth(0.7).strokeColor('#b4bac1').stroke();
 
+  repaired.forEach((pothole) => {
+    doc.circle(x(pothole.lon), y(pothole.lat), 3).lineWidth(1.5).fillAndStroke('#ffffff', REPAIRED);
+  });
   // Mild first, so the worst ones are on top.
   [...potholes].reverse().forEach((pothole) => {
     doc.circle(x(pothole.lon), y(pothole.lat), 3 + Math.min(pothole.severity, 5) * 0.5)
@@ -117,14 +123,14 @@ const COLUMNS = [
   { title: '#', width: 24, value: (p, i) => String(i + 1) },
   { title: 'Street', width: 186, value: (p, i, street) => street },
   { title: 'Impact', width: 88, value: (p) => `${p.severity.toFixed(1)} g, ${levelOf(p).name.toLowerCase()}` },
-  { title: 'Felt', width: 44, value: (p) => `${p.reports}x` },
-  { title: 'Position', width: 157, value: (p) => `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` },
+  { title: 'Felt by', width: 82, value: (p) => `${p.reports} of ${p.passes} cars` },
+  { title: 'Position', width: 119, value: (p) => `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` },
 ];
 const ROW_HEIGHT = 17;
 
 function drawTable(doc, potholes, streets) {
   if (potholes.length === 0) {
-    doc.font('regular').fontSize(11).fillColor(INK).text('No potholes have been reported in this area.', MARGIN, doc.y);
+    doc.font('regular').fontSize(11).fillColor(INK).text('There are no known potholes in this area.', MARGIN, doc.y);
     return;
   }
   const bottom = doc.page.height - MARGIN - 20;

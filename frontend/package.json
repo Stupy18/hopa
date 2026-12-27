@@ -2,10 +2,10 @@
   "name": "hopa-frontend",
   "version": "0.0.0",
   "scripts": {
-    "ng": "ng",
-    "start": "ng serve --proxy-config proxy.conf.json",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development"
+    "start": "ng serve shell",
+    "build": "ng build shell && ng build map && ng build dashboard",
+    "start:map": "ng serve map",
+    "start:dashboard": "ng serve dashboard"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -14,14 +14,17 @@
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
+    "es-module-shims": "^2.8.0",
     "maplibre-gl": "^6.23.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular-architects/native-federation": "^22.3.3",
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "@softarc/native-federation-orchestrator": "^4.11.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2"
   }

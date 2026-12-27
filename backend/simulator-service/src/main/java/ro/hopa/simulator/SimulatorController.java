@@ -28,12 +28,18 @@ public class SimulatorController {
     public record PlaceRequest(double lat, double lon, double severity) {
     }
 
+    public record RepairRequest(double lat, double lon) {
+    }
+
+    public record Repaired(int carsSent) {
+    }
+
     /** Where the pothole ended up (on the closest street) and how many cars are on their way to it. */
     public record Placed(double lat, double lon, double severity, int carsSent) {
     }
 
-    /** hidden and found are 0 in RANDOM mode. */
-    public record Status(boolean roadsReady, boolean running, Mode mode, int cars, int hidden, int found, long bumpsSent,
+    /** hidden, found and wrong are 0 in RANDOM mode. */
+    public record Status(boolean roadsReady, boolean running, Mode mode, int cars, int hidden, int found, int wrong, long bumpsSent,
                          List<PlaceRequest> placed) {
     }
 
@@ -57,6 +63,11 @@ public class SimulatorController {
     @PostMapping("/potholes")
     public Placed place(@RequestBody PlaceRequest request) {
         return simulator.place(request);
+    }
+
+    @PostMapping("/repairs")
+    public Repaired repair(@RequestBody RepairRequest request) {
+        return simulator.repair(request);
     }
 
     @DeleteMapping

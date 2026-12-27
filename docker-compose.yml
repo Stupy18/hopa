@@ -9,15 +9,32 @@ x-java-service: &java-service
     rabbitmq: { condition: service_healthy }
 
 services:
-  # The only public door: serves the web app and balances requests over the gateways.
+  # The only public door: serves the shell and balances requests over the gateways.
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args: { APP: shell }
     ports:
       - "${HOPA_PORT:-8080}:80"
     volumes:
       - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       gateway: { condition: service_healthy }
+      map-mfe: { condition: service_started }
+      dashboard-mfe: { condition: service_started }
+    restart: unless-stopped
+
+  # Micro frontends. The shell loads them in the browser from /mfe/map/ and /mfe/dashboard/.
+  map-mfe:
+    build:
+      context: ./frontend
+      args: { APP: map }
+    restart: unless-stopped
+
+  dashboard-mfe:
+    build:
+      context: ./frontend
+      args: { APP: dashboard }
     restart: unless-stopped
 
   gateway:

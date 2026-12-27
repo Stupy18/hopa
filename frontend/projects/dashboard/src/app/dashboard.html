@@ -1,0 +1,18 @@
+@if (!api.loggedIn()) {
+  <details>
+    <summary>Log in</summary>
+    <app-login-form />
+  </details>
+} @else {
+  <details open>
+    <summary>Reports</summary>
+    <app-reports-panel />
+  </details>
+  @if (api.isAdmin()) {
+    <details>
+      <summary>Simulator</summary>
+      <app-simulator-panel />
+    </details>
+  }
+  <button class="logout" (click)="api.logout()">Log out</button>
+}

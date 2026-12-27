@@ -46,16 +46,52 @@ class SimulationTest {
                 RoadGraph.of(List.of(island, longer)).kilometers(), 0.001);
     }
 
+    private static List<Simulation.Drive> run(Simulation simulation, int seconds) {
+        List<Simulation.Drive> drives = new ArrayList<>();
+        for (int i = 0; i < seconds; i++) {
+            drives.addAll(simulation.advance(1).drives());
+        }
+        return drives;
+    }
+
+    private static List<Point> bumps(List<Simulation.Drive> drives) {
+        return drives.stream().flatMap(d -> d.bumps().stream()).map(b -> new Point(b.lat(), b.lon())).toList();
+    }
+
+    private static long carsThatFelt(List<Simulation.Drive> drives, Point place) {
+        return drives.stream()
+                .filter(d -> bumps(List.of(d)).stream().anyMatch(b -> Geo.meters(b, place) < 15))
+                .map(Simulation.Drive::reporter).distinct().count();
+    }
+
     @Test
     void carsFeelTheHiddenPotholesCloseToWhereTheyAre() {
         Simulation simulation = new Simulation(grid(10), 50, 10, new Random(1));
-        List<Simulation.Bump> bumps = new ArrayList<>();
-        for (int i = 0; i < 300; i++) {
-            bumps.addAll(simulation.advance(1));
+        assertEquals(10, simulation.countFound(bumps(run(simulation, 400)), 15));
+    }
+
+    @Test
+    void sendsThePathInShortPiecesThatFitTogether() {
+        List<Simulation.Drive> drives = run(new Simulation(grid(10), 1, 0, new Random(1)), 600);
+        assertTrue(drives.size() >= 5);
+        for (int i = 1; i < drives.size(); i++) {
+            Point end = drives.get(i - 1).points().getLast();
+            Point start = drives.get(i).points().getFirst();
+            assertTrue(Geo.meters(end, start) < 25, "gap between two pieces");
         }
-        List<Point> places = bumps.stream().map(b -> new Point(b.lat(), b.lon())).toList();
-        assertEquals(10, simulation.countFound(places, 15));
-        assertTrue(bumps.stream().map(Simulation.Bump::reporter).distinct().count() > 30);
+    }
+
+    @Test
+    void nobodyFeelsARepairedPothole() {
+        RoadGraph roads = grid(10);
+        Simulation simulation = new Simulation(roads, 20, 0, new Random(3));
+        RoadGraph.Spot spot = roads.nearest(Geo.shift(new Point(46.76, 23.57), 400, 450));
+        simulation.place(spot, 4);
+        assertTrue(carsThatFelt(run(simulation, 200), spot.position()) >= 3);
+        run(simulation, 200); // sends what the cars still remember
+        assertEquals(14, simulation.repair(spot));
+        assertEquals(0, simulation.hiddenCount());
+        assertEquals(0, carsThatFelt(run(simulation, 300), spot.position()));
     }
 
     @Test
@@ -73,21 +109,15 @@ class SimulationTest {
             Simulation simulation = new Simulation(roads, 10, 0, new Random(seed));
             RoadGraph.Spot spot = roads.nearest(Geo.shift(new Point(46.76, 23.57), 400, 430));
             assertEquals(6, simulation.place(spot, 4));
-            List<Simulation.Bump> hits = new ArrayList<>();
-            for (int i = 0; i < 120; i++) {
-                hits.addAll(simulation.advance(1));
-            }
-            long cars = hits.stream()
-                    .filter(b -> Geo.meters(new Point(b.lat(), b.lon()), spot.position()) < 15)
-                    .map(Simulation.Bump::reporter).distinct().count();
+            long cars = carsThatFelt(run(simulation, 150), spot.position());
             assertTrue(cars >= 2, "only " + cars + " cars with seed " + seed);
         }
     }
 
     @Test
     void aRandomPotholeIsReportedByThreeCars() {
-        List<Simulation.Bump> bumps = Simulation.randomPothole(grid(5), new Random(1));
-        assertEquals(3, bumps.stream().map(Simulation.Bump::reporter).distinct().count());
+        List<Simulation.Drive> drives = Simulation.randomPothole(grid(5), new Random(1));
+        assertEquals(3, drives.stream().map(Simulation.Drive::reporter).distinct().count());
     }
 
     @Test

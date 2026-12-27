@@ -26,6 +26,8 @@ import ro.hopa.simulator.RoadGraph.Spot;
 import ro.hopa.simulator.SimulatorController.Mode;
 import ro.hopa.simulator.SimulatorController.PlaceRequest;
 import ro.hopa.simulator.SimulatorController.Placed;
+import ro.hopa.simulator.SimulatorController.RepairRequest;
+import ro.hopa.simulator.SimulatorController.Repaired;
 import ro.hopa.simulator.SimulatorController.StartRequest;
 import ro.hopa.simulator.SimulatorController.Status;
 
@@ -123,6 +125,19 @@ public class SimulatorService {
         return new Placed(where.lat(), where.lon(), request.severity(), carsSent);
     }
 
+    /** Fixes the closest street. The rest of the system has to notice it by itself. */
+    public synchronized Repaired repair(RepairRequest request) {
+        if (!running || current.request.mode() != Mode.TRAFFIC) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Start Traffic first. Without cars, nobody can notice the repair.");
+        }
+        Run run = current;
+        Spot spot = streets().nearest(new Geo.Point(request.lat(), request.lon()));
+        int carsSent = onClockThread(() -> run.simulation.repair(spot));
+        placed.removeIf(p -> Geo.meters(new Geo.Point(p.lat(), p.lon()), spot.position()) <= 30);
+        return new Repaired(carsSent);
+    }
+
     /** The cars belong to the clock thread, so changes to them wait for their turn there. */
     private int onClockThread(Callable<Integer> change) {
         try {
@@ -149,12 +164,16 @@ public class SimulatorService {
         }
         boolean roadsReady = roadLoader.roads().isPresent();
         if (run == null) {
-            return new Status(roadsReady, false, null, 0, 0, 0, 0, placed);
+            return new Status(roadsReady, false, null, 0, 0, 0, 0, 0, placed);
         }
+        if (run.request.mode() == Mode.RANDOM) {
+            return new Status(roadsReady, isRunning, Mode.RANDOM, 0, 0, 0, 0, run.bumpsSent, placed);
+        }
+        List<Geo.Point> detected = gateway.potholes();
         int hidden = run.simulation.hiddenCount();
-        int found = hidden == 0 ? 0 : run.simulation.countFound(gateway.potholes(), FOUND_WITHIN_METERS);
-        int cars = run.request.mode() == Mode.TRAFFIC ? run.request.cars() : 0;
-        return new Status(roadsReady, isRunning, run.request.mode(), cars, hidden, found, run.bumpsSent, placed);
+        int found = run.simulation.countFound(detected, FOUND_WITHIN_METERS);
+        int wrong = run.simulation.countWrong(detected);
+        return new Status(roadsReady, isRunning, run.request.mode(), run.request.cars(), hidden, found, wrong, run.bumpsSent, placed);
     }
 
     private void tick(Run run) {
@@ -164,24 +183,25 @@ public class SimulatorService {
             double seconds = Math.min((now - run.lastTick) / 1e9, 1);
             run.lastTick = now;
 
-            List<Simulation.Bump> bumps;
+            List<Simulation.Drive> drives;
             if (run.request.mode() == Mode.TRAFFIC) {
-                bumps = run.simulation.advance(seconds * run.request.speed());
+                Simulation.Step step = run.simulation.advance(seconds * run.request.speed());
+                drives = step.drives();
                 publishCars(run.simulation.carPositions());
-                publishHits(bumps);
+                publishHits(step.hits());
             } else {
-                bumps = new ArrayList<>();
+                drives = new ArrayList<>();
                 run.potholesDue += seconds * run.request.potholesPerSecond();
                 for (; run.potholesDue >= 1; run.potholesDue--) {
-                    bumps.addAll(Simulation.randomPothole(run.roads, random));
+                    drives.addAll(Simulation.randomPothole(run.roads, random));
                 }
             }
-            if (!bumps.isEmpty()) {
-                gateway.send(bumps);
-                run.bumpsSent += bumps.size();
+            if (!drives.isEmpty()) {
+                gateway.send(drives);
+                run.bumpsSent += drives.stream().mapToInt(d -> d.bumps().size()).sum();
             }
         } catch (RestClientException e) {
-            log.warn("The gateway did not accept the bumps: {}", e.getMessage());
+            log.warn("The gateway did not accept the drives: {}", e.getMessage());
         } catch (RuntimeException e) {
             log.error("Simulator tick failed", e);
         }
@@ -191,9 +211,9 @@ public class SimulatorService {
         publish("cars", cars);
     }
 
-    private void publishHits(List<Simulation.Bump> bumps) {
-        if (!bumps.isEmpty()) {
-            publish("hits", bumps.stream().map(b -> new Geo.Point(b.lat(), b.lon())).toList());
+    private void publishHits(List<Geo.Point> hits) {
+        if (!hits.isEmpty()) {
+            publish("hits", hits);
         }
     }
 

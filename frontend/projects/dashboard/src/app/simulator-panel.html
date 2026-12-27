@@ -1,0 +1,64 @@
+<fieldset [disabled]="status()?.running">
+  <legend>Mode</legend>
+  <label class="choice">
+    <input type="radio" name="mode" [checked]="mode() === 'TRAFFIC'" (change)="mode.set('TRAFFIC')" />
+    Traffic: cars find hidden potholes
+  </label>
+  <label class="choice">
+    <input type="radio" name="mode" [checked]="mode() === 'RANDOM'" (change)="mode.set('RANDOM')" />
+    Random: new potholes everywhere
+  </label>
+  @if (mode() === 'TRAFFIC') {
+    <label>
+      Cars: {{ cars() }}
+      <input #c type="range" min="10" max="2000" step="10" [value]="cars()" (input)="cars.set(c.valueAsNumber)" />
+    </label>
+    <label>
+      Speed: {{ speed() }}x real life
+      <input #v type="range" min="1" max="30" [value]="speed()" (input)="speed.set(v.valueAsNumber)" />
+    </label>
+    <label>
+      Random hidden potholes: {{ hiddenPotholes() }}
+      <input #h type="range" min="0" max="200" step="5" [value]="hiddenPotholes()" (input)="hiddenPotholes.set(h.valueAsNumber)" />
+    </label>
+  } @else {
+    <label>
+      Potholes per second: {{ potholesPerSecond() }}
+      <input #r type="range" min="1" max="20" [value]="potholesPerSecond()" (input)="potholesPerSecond.set(r.valueAsNumber)" />
+    </label>
+  }
+</fieldset>
+
+@if (status(); as s) {
+  @if (!s.roadsReady) {
+    <p class="note">Downloading the streets of Cluj. This happens only once.</p>
+  }
+  @if (s.mode) {
+    <dl>
+      <div><dt>Bumps sent</dt><dd>{{ s.bumpsSent }}</dd></div>
+      @if (s.mode === 'TRAFFIC') {
+        <div><dt>Hidden potholes found</dt><dd>{{ s.found }} of {{ s.hidden }}</dd></div>
+      <div><dt>On the map, but not real</dt><dd>{{ s.wrong }}</dd></div>
+      }
+    </dl>
+  }
+}
+
+<button class="wide" [class.active]="api.placing()" (click)="api.placing.set(!api.placing())" [disabled]="busy() || !status()?.roadsReady">
+  {{ api.placing() ? 'Click on a street (or here to cancel)' : 'Place a pothole on the map' }}
+</button>
+@if (notice()) {
+  <p class="note" role="status">{{ notice() }}</p>
+}
+
+<div class="buttons">
+  @if (status()?.running) {
+    <button class="primary" (click)="stop()" [disabled]="busy()">Stop</button>
+  } @else {
+    <button class="primary" (click)="start()" [disabled]="busy() || !status()?.roadsReady">Start</button>
+  }
+  <button (click)="clearMap()" [disabled]="busy()">Clear map</button>
+</div>
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
