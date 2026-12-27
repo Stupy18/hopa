@@ -30,6 +30,7 @@ public class RoadLoader {
     private final String query;
     private final ObjectMapper json;
     private final RestClient http;
+    private volatile List<StreetController.Street> streets = List.of();
     private volatile RoadGraph roads;
 
     public RoadLoader(@Value("${hopa.roads.file}") String file,
@@ -52,6 +53,10 @@ public class RoadLoader {
 
     Optional<RoadGraph> roads() {
         return Optional.ofNullable(roads);
+    }
+
+    List<StreetController.Street> streets() {
+        return streets;
     }
 
     @PostConstruct
@@ -77,11 +82,17 @@ public class RoadLoader {
 
     private RoadGraph readFile() throws IOException {
         try {
-            return OverpassParser.parse(Files.readAllBytes(file), json);
+            return use(Files.readAllBytes(file));
         } catch (IOException | RuntimeException broken) {
             Files.delete(file); // download it again on the next try
             throw broken;
         }
+    }
+
+    private RoadGraph use(byte[] answer) throws IOException {
+        RoadGraph graph = OverpassParser.parse(answer, json);
+        streets = OverpassParser.streets(answer, json);
+        return graph;
     }
 
     private RoadGraph download() throws IOException {
@@ -94,7 +105,7 @@ public class RoadLoader {
                         .body("data=" + URLEncoder.encode(query, StandardCharsets.UTF_8))
                         .retrieve()
                         .body(byte[].class);
-                RoadGraph graph = OverpassParser.parse(answer, json);
+                RoadGraph graph = use(answer);
                 Files.write(file, answer);
                 return graph;
             } catch (RuntimeException e) {

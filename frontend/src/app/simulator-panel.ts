@@ -1,14 +1,14 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { AdminApi } from './admin-api';
+import { Api } from './api';
 import { SimulatorMode, SimulatorStatus } from './models';
 
 @Component({
   selector: 'app-simulator-panel',
   templateUrl: './simulator-panel.html',
-  styleUrl: './simulator-panel.css',
+  styleUrl: './panel.css',
 })
 export class SimulatorPanel {
-  protected readonly api = inject(AdminApi);
+  protected readonly api = inject(Api);
   protected readonly status = signal<SimulatorStatus | undefined>(undefined);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
@@ -24,14 +24,6 @@ export class SimulatorPanel {
     const timer = setInterval(() => void this.refresh(), 2000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     void this.refresh();
-  }
-
-  protected login(event: Event, username: string, password: string): void {
-    event.preventDefault();
-    void this.run(async () => {
-      await this.api.login(username, password);
-      this.show(await this.api.status());
-    });
   }
 
   protected start(): void {
@@ -87,10 +79,10 @@ export class SimulatorPanel {
   }
 
   private async refresh(): Promise<void> {
-    if (!this.api.loggedIn() || this.busy() || document.hidden) return;
+    if (!this.api.isAdmin() || this.busy() || document.hidden) return;
     try {
       const status = await this.api.status();
-      if (!this.busy() && this.api.loggedIn()) this.show(status);
+      if (!this.busy() && this.api.isAdmin()) this.show(status);
     } catch {
       // The next refresh tries again.
     }

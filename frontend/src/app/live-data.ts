@@ -1,5 +1,5 @@
 import { Service, signal } from '@angular/core';
-import { LiveMessage, Pothole } from './models';
+import { LiveMessage, Pothole, ReportStatus } from './models';
 
 const RECONNECT_MS = 2000;
 
@@ -13,6 +13,8 @@ export class LiveData {
   /** Called once for each pothole that was not on the map before. */
   onNewPothole: (pothole: Pothole) => void = () => {};
   onHits: (places: [number, number][]) => void = () => {};
+
+  onReport: (id: string, status: ReportStatus) => void = () => {};
 
   private readonly byId = new Map<string, Pothole>();
   private publishScheduled = false;
@@ -66,6 +68,9 @@ export class LiveData {
         break;
       case 'hits':
         this.onHits(message.data);
+        break;
+      case 'report':
+        this.onReport(message.data.id, message.data.status);
         break;
       case 'reset':
         this.byId.clear();

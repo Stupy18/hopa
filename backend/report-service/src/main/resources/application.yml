@@ -1,0 +1,41 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: report-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/report}
+    username: ${DB_USER:hopa}
+    password: ${DB_PASSWORD:hopa}
+  sql:
+    init:
+      mode: always
+  mvc:
+    problemdetails:
+      enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:16379}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5673}
+    username: ${RABBITMQ_USER:hopa}
+    password: ${RABBITMQ_PASSWORD:hopa}
+    listener:
+      simple:
+        prefetch: 1
+        # 3 attempts, 2 and 4 seconds apart. After that the job goes to report.failed.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 2
+
+hopa:
+  roadmap-url: ${ROADMAP_URL:http://localhost:8082}
+  # The simulator already has the streets of Cluj from OpenStreetMap.
+  streets-url: ${STREETS_URL:http://localhost:8083}
+  function-url: ${FUNCTION_URL:http://localhost:9000/2015-03-31/functions/function/invocations}

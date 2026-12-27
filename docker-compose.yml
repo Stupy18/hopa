@@ -5,7 +5,8 @@ x-java-service: &java-service
   depends_on: &infra
     kafka: { condition: service_healthy }
     redis: { condition: service_healthy }
-    postgres: { condition: service_healthy }
+    databases: { condition: service_completed_successfully }
+    rabbitmq: { condition: service_healthy }
 
 services:
   # The only public door: serves the web app and balances requests over the gateways.
@@ -33,6 +34,10 @@ services:
       DETECTION_URL: http://detection:8081
       ROADMAP_URL: http://roadmap:8082
       SIMULATOR_URL: http://simulator:8083
+      REPORT_URL: http://report:8084
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hopa}
       HOPA_JWT_SECRET: ${HOPA_JWT_SECRET:-local-development-secret-change-me-please}
       HOPA_ADMIN_PASSWORD: ${HOPA_ADMIN_PASSWORD:-admin}
       HOPA_DRIVER_PASSWORD: ${HOPA_DRIVER_PASSWORD:-driver}
@@ -89,6 +94,33 @@ services:
       <<: *java-health
       test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
 
+  report:
+    <<: *java-service
+    build:
+      context: ./backend
+      args: { SERVICE: report-service }
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hopa}
+      DB_URL: jdbc:postgresql://postgres:5432/report
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-hopa}
+      ROADMAP_URL: http://roadmap:8082
+      STREETS_URL: http://simulator:8083
+      FUNCTION_URL: http://report-function:8080/2015-03-31/functions/function/invocations
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8084/actuator/health"]
+
+  # FaaS: an AWS Lambda function. The image includes Amazon's local Lambda emulator.
+  report-function:
+    build: ./functions/report-pdf
+    ports:
+      - "127.0.0.1:9000:8080"
+    restart: unless-stopped
+
   kafka:
     image: apache/kafka:3.9.1
     environment:
@@ -138,15 +170,46 @@ services:
       - "127.0.0.1:15432:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/20-hopa.sql:ro
     healthcheck:
       # Over TCP, because the temporary server used during initialization has no TCP port.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hopa", "-d", "roadmap"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hopa", "-d", "postgres"]
       interval: 5s
       timeout: 3s
       retries: 20
     restart: unless-stopped
 
+  # Runs once at every start and creates the databases that do not exist yet.
+  databases:
+    image: postgis/postgis:16-3.4
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-hopa}
+    volumes:
+      - ./infra/postgres/init.sql:/init.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "hopa", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/init.sql"]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # The name is part of the storage path, so it must stay the same.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: hopa
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-hopa}
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   postgres:
+  rabbitmq:
   roads:

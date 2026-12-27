@@ -22,6 +22,7 @@
     <module>detection-service</module>
     <module>roadmap-service</module>
     <module>simulator-service</module>
+    <module>report-service</module>
   </modules>
 
   <properties>

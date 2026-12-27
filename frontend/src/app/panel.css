@@ -109,3 +109,32 @@ dd {
   color: #ff9a9a;
   margin: 12px 0 0;
 }
+
+button.wide.first {
+  margin-top: 0;
+}
+
+.reports {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.reports li {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+}
+
+.reports .note {
+  margin: 0;
+}
+
+.reports button {
+  padding: 5px 10px;
+}
+
+p.note:empty {
+  display: none;
+}

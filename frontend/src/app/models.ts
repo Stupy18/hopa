@@ -14,7 +14,24 @@ export type LiveMessage =
   | { type: 'cars'; data: [lon: number, lat: number][] }
   /** Places where a simulated car has just felt something. */
   | { type: 'hits'; data: [lon: number, lat: number][] }
+  | { type: 'report'; data: { id: string; status: ReportStatus } }
   | { type: 'reset' };
+
+/** QUEUED exists only in the browser, until a worker has taken the job. */
+export type ReportStatus = 'QUEUED' | 'WORKING' | 'DONE' | 'FAILED';
+
+export interface Report {
+  id: string;
+  status: ReportStatus;
+  requestedAt: string;
+}
+
+export interface MapArea {
+  minLon: number;
+  minLat: number;
+  maxLon: number;
+  maxLat: number;
+}
 
 export type SimulatorMode = 'TRAFFIC' | 'RANDOM';
 

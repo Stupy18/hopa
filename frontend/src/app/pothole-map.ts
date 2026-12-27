@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { GeoJSONSource, Map as MapLibre, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import type { ExpressionSpecification } from 'maplibre-gl';
-import { AdminApi } from './admin-api';
+import { Api } from './api';
 import { LiveData } from './live-data';
 import { BAD_FROM, Pothole, SEVERE_FROM, severityName } from './models';
 
@@ -22,7 +22,7 @@ const colorBy = (property: string): ExpressionSpecification => [
 })
 export class PotholeMap {
   private readonly live = inject(LiveData);
-  private readonly admin = inject(AdminApi);
+  private readonly api = inject(Api);
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
   private readonly map = signal<MapLibre | undefined>(undefined);
   private popup?: { potholeId: string; view: Popup };
@@ -63,7 +63,7 @@ export class PotholeMap {
 
     effect(() => {
       const map = this.map();
-      const placed = this.admin.placed();
+      const placed = this.api.placed();
       if (!map) return;
       this.placedMarkers.forEach((marker) => marker.remove());
       this.placedMarkers = placed.map((p) => {
@@ -75,7 +75,7 @@ export class PotholeMap {
 
     effect(() => {
       const canvas = this.map()?.getCanvas();
-      if (canvas) canvas.style.cursor = this.admin.placing() ? 'crosshair' : '';
+      if (canvas) canvas.style.cursor = this.api.placing() ? 'crosshair' : '';
     });
   }
 
@@ -93,6 +93,10 @@ export class PotholeMap {
     map.on('load', () => {
       this.addLayers(map);
       this.addClicks(map);
+      this.api.mapArea = () => {
+        const bounds = map.getBounds();
+        return { minLon: bounds.getWest(), minLat: bounds.getSouth(), maxLon: bounds.getEast(), maxLat: bounds.getNorth() };
+      };
       this.live.onNewPothole = (p) => this.flash(map, [p.lon, p.lat], 'new-pothole', MAX_RIPPLES, 3600);
       this.live.onHits = (places) => {
         for (const place of places) {
@@ -142,17 +146,17 @@ export class PotholeMap {
 
   private addClicks(map: MapLibre): void {
     map.on('click', (event) => {
-      if (this.admin.placing()) this.admin.onPlace(event.lngLat.lat, event.lngLat.lng);
+      if (this.api.placing()) this.api.onPlace(event.lngLat.lat, event.lngLat.lng);
     });
     map.on('click', 'clusters', async (event) => {
-      if (this.admin.placing()) return;
+      if (this.api.placing()) return;
       const feature = event.features?.[0];
       if (!feature || feature.geometry.type !== 'Point') return;
       const zoom = await map.getSource<GeoJSONSource>('potholes')!.getClusterExpansionZoom(feature.properties['cluster_id']);
       map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom });
     });
     map.on('click', 'potholes', (event) => {
-      if (this.admin.placing()) return;
+      if (this.api.placing()) return;
       const pothole = this.live.potholes().get(event.features?.[0]?.properties['id']);
       if (!pothole) return;
       const view = new Popup().setLngLat([pothole.lon, pothole.lat]).setDOMContent(describe(pothole)).addTo(map);
@@ -160,10 +164,10 @@ export class PotholeMap {
     });
     for (const layer of ['clusters', 'potholes']) {
       map.on('mouseenter', layer, () => {
-        if (!this.admin.placing()) map.getCanvas().style.cursor = 'pointer';
+        if (!this.api.placing()) map.getCanvas().style.cursor = 'pointer';
       });
       map.on('mouseleave', layer, () => {
-        if (!this.admin.placing()) map.getCanvas().style.cursor = '';
+        if (!this.api.placing()) map.getCanvas().style.cursor = '';
       });
     }
   }

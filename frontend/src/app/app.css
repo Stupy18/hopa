@@ -109,3 +109,14 @@ summary {
 details[open] summary {
   margin-bottom: 12px;
 }
+
+.logout {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  margin-top: 14px;
+  padding: 4px 0;
+  text-decoration: underline;
+}

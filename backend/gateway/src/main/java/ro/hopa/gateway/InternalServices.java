@@ -11,6 +11,7 @@ public class InternalServices {
     private final RestClient detection;
     private final RestClient roadmap;
     private final RestClient simulator;
+    private final RestClient reports;
 
     public InternalServices(GatewayProperties properties, RestClient.Builder builder) {
         SimpleClientHttpRequestFactory http = new SimpleClientHttpRequestFactory();
@@ -19,6 +20,7 @@ public class InternalServices {
         this.detection = builder.clone().requestFactory(http).baseUrl(properties.detectionUrl()).build();
         this.roadmap = builder.clone().requestFactory(http).baseUrl(properties.roadmapUrl()).build();
         this.simulator = builder.clone().requestFactory(http).baseUrl(properties.simulatorUrl()).build();
+        this.reports = builder.clone().requestFactory(http).baseUrl(properties.reportUrl()).build();
     }
 
     public RestClient detection() {
@@ -31,5 +33,9 @@ public class InternalServices {
 
     public RestClient simulator() {
         return simulator;
+    }
+
+    public RestClient reports() {
+        return reports;
     }
 }
