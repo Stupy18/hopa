@@ -34,13 +34,13 @@ Stop with `docker compose down`. Add `-v` to delete the data too.
 
 - **Traffic mode**: cars drive on real streets, by default 15 times faster than in life. The city has
   hidden potholes that only the simulator knows. The panel shows how many the system has found.
-- **Place a pothole**: click **Place a pothole on the map**, then a street, or call
-  `POST /api/v1/admin/simulator/potholes`. Six cars drive over it. A white flash is a car feeling
+- **Place a pothole**: click **Place a pothole** in the Simulator tab, then a street, or call
+  `POST /api/v1/admin/simulator/potholes`. Six cars drive over it. A blue ring that flashes is a car feeling
   something; after three different cars the pothole appears inside the dashed circle.
 - **Repair**: click a pothole, then **Repair this road**. Cars drive over it, and after a while the map
   notices by itself. Place a pothole there again, and Hopa knows that it came back.
 - **Random mode**: new potholes appear at random places on the streets.
-- **PDF report**: log in, zoom to a part of the city and click **Create PDF report of this map view**.
+- **PDF report**: log in, zoom to a part of the city and click **Create report** in the Reports tab.
 - **By hand**: in Swagger, call `POST /api/v1/auth/login`, copy the token into **Authorize**, then send
   this to `POST /api/v1/bumps` three times, with reporter `car-1`, `car-2` and `car-3`:
 
