@@ -173,6 +173,13 @@ services:
       # The services create their topics with the right number of partitions.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_HEAP_OPTS: -Xmx512m
+      # Kept in a volume, so waiting messages survive when the container is replaced.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # At most about 500 MB per partition, so a simulator left running cannot fill the disk.
+      KAFKA_LOG_RETENTION_BYTES: 536870912
+      KAFKA_LOG_SEGMENT_BYTES: 134217728
+    volumes:
+      - kafka:/var/lib/kafka/data
     ports:
       - "127.0.0.1:19092:19092"
     healthcheck:
@@ -244,5 +251,6 @@ services:
 
 volumes:
   postgres:
+  kafka:
   rabbitmq:
   roads:
