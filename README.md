@@ -50,6 +50,8 @@ Stop with `docker compose down`. Add `-v` to delete the data too.
 
 ## Architecture
 
+All C4 and UML diagrams: [docs/architecture.md](docs/architecture.md)
+
 ```mermaid
 flowchart LR
   B[Browser: shell] --> N[nginx + shell]
@@ -105,7 +107,7 @@ flowchart LR
 | Message broker (RabbitMQ) | done: `gateway/ReportController.java`, `ReportWorker.java`, `ReportQueues.java` |
 | FaaS | done: `functions/report-pdf/index.mjs`, called by `ReportMaker.java` |
 | Micro frontends | done: `federation.config.mjs` in each app, `shell/src/app/remote.ts` (Native Federation) |
-| UML and C4 diagrams | to do |
+| UML and C4 diagrams | done: [docs/architecture.md](docs/architecture.md) |
 | Tutorial | to do |
 
 See which gateway answers: the `X-Gateway-Instance` header changes between requests to
