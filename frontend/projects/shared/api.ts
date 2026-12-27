@@ -62,6 +62,11 @@ export class Api {
     return this.send('DELETE', '/admin/data');
   }
 
+  /** A token for guests with a phone. It expires after two hours. */
+  invitePhones(): Promise<{ token: string; expiresAt: string }> {
+    return this.send('POST', '/admin/phone-invites');
+  }
+
   requestReport(area: MapArea): Promise<Report> {
     return this.send('POST', '/reports', area);
   }

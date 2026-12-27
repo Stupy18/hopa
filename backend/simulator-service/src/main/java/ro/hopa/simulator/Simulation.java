@@ -4,10 +4,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.random.RandomGenerator;
 import ro.hopa.simulator.Geo.Point;
@@ -35,6 +37,10 @@ final class Simulation {
 
     /** What a phone would send: where it was, and what it felt there. */
     record Drive(String reporter, List<Point> points, List<Bump> bumps) {
+    }
+
+    /** A guest whose phone rides along in one of the cars. */
+    record RiderPosition(String name, Point position) {
     }
 
     /** What happened in one step: finished drives, and the places where a car felt something just now. */
@@ -75,9 +81,28 @@ final class Simulation {
         }
     }
 
+    private static final class Rider {
+        private final String name;
+        private final Car car;
+        private long lastSign;
+        private long lastShake;
+
+        private Rider(String name, Car car) {
+            this.name = name;
+            this.car = car;
+        }
+    }
+
+    private static final long RIDER_SILENT_MS = 15_000;
+    private static final long BETWEEN_SHAKES_MS = 1_500;
+    private static final int MAX_RIDERS = 50;
+
     private final RoadGraph roads;
     private final Random random;
     private final List<Car> cars = new ArrayList<>();
+    private final Map<UUID, Rider> riders = new LinkedHashMap<>();
+    private final List<Point> newHits = new ArrayList<>();
+    private int riderCount;
     // Read by the status request while the clock thread adds to it.
     private final List<HiddenPothole> hidden = new CopyOnWriteArrayList<>();
     private final Map<RoadKey, List<OnEdge>> hiddenByRoad = new HashMap<>();
@@ -114,9 +139,10 @@ final class Simulation {
 
     private int sendCars(Spot spot, int count) {
         List<Car> chosen = new ArrayList<>(cars);
+        riders.values().forEach(rider -> chosen.remove(rider.car));
         Collections.shuffle(chosen, random);
-        chosen = chosen.subList(0, Math.min(count, chosen.size()));
-        for (Car car : chosen) {
+        List<Car> sent = chosen.subList(0, Math.min(count, chosen.size()));
+        for (Car car : sent) {
             Edge road = random.nextBoolean() ? spot.edge() : spot.edge().reversed();
             car.route.clear();
             car.route.addAll(roads.routeTo(road, random.nextDouble(150, 500), random));
@@ -124,7 +150,7 @@ final class Simulation {
             car.meters = 0;
             startNewPath(car);
         }
-        return chosen.size();
+        return sent.size();
     }
 
     private void hide(Spot spot, double severity) {
@@ -143,7 +169,8 @@ final class Simulation {
 
     /** Moves every car. */
     Step advance(double seconds) {
-        Step step = new Step(new ArrayList<>(), new ArrayList<>());
+        Step step = new Step(new ArrayList<>(), new ArrayList<>(newHits));
+        newHits.clear();
         for (Car car : cars) {
             if (random.nextDouble() < FALSE_ALARMS_PER_CAR_AND_SECOND * seconds) {
                 feel(car, car.position(), random.nextDouble(1.2, 2.5), 0, step);
@@ -184,6 +211,51 @@ final class Simulation {
                 car.meters = 0;
             }
         }
+    }
+
+    /** Puts a phone into a free car, or keeps it there. Returns null when there is no room. */
+    RiderPosition ride(UUID phone, long nowMillis) {
+        riders.values().removeIf(rider -> nowMillis - rider.lastSign > RIDER_SILENT_MS);
+        Rider rider = riders.get(phone);
+        if (rider == null) {
+            List<Car> free = new ArrayList<>(cars);
+            riders.values().forEach(other -> free.remove(other.car));
+            if (free.isEmpty() || riders.size() >= MAX_RIDERS) {
+                return null;
+            }
+            rider = new Rider("Phone " + ++riderCount, free.get(random.nextInt(free.size())));
+            riders.put(phone, rider);
+        }
+        rider.lastSign = nowMillis;
+        return new RiderPosition(rider.name, rider.car.position());
+    }
+
+    /**
+     * The phone was shaken: there is a pothole under its car. The car reports what the sensor measured, and
+     * other cars follow, because one car alone proves nothing. Returns null when the phone has no car or
+     * was shaken a moment ago.
+     */
+    Point shake(UUID phone, double severity, long nowMillis) {
+        Rider rider = riders.get(phone);
+        if (rider == null || nowMillis - rider.lastShake < BETWEEN_SHAKES_MS) {
+            return null;
+        }
+        rider.lastShake = nowMillis;
+        rider.lastSign = nowMillis;
+        Car car = rider.car;
+        Spot spot = new Spot(car.edge, car.meters);
+        double felt = Math.clamp(severity, 1.5, 8.0);
+        Step now = new Step(new ArrayList<>(), newHits);
+        if (car.path.isEmpty()) {
+            startNewPath(car);
+        }
+        feel(car, spot.position(), felt, 0, now);
+        place(spot, felt);
+        return spot.position();
+    }
+
+    List<RiderPosition> riderPositions() {
+        return riders.values().stream().map(r -> new RiderPosition(r.name, r.car.position())).toList();
     }
 
     private void startNewPath(Car car) {

@@ -17,7 +17,7 @@ import { loadRemoteModule } from '@angular-architects/native-federation';
     p {
       color: var(--muted);
       margin: 0;
-      padding: 14px 0 0;
+      padding: 20px;
     }
 
     :host(.map) p {

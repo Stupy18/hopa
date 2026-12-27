@@ -1,22 +1,51 @@
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-ext-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-ext-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-ext-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-ext-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-700.css';
+@import '@fontsource/barlow-semi-condensed/latin-ext-700.css';
+
+/*
+ * The look comes from road signs. The colours are close to the RAL "traffic" colours that signs are
+ * painted with, and Barlow is drawn after highway lettering. The same values are used in
+ * map/src/app/colors.ts, because MapLibre cannot read CSS variables.
+ */
 :root {
-  --asphalt: #17191c;
-  --panel: rgb(29 32 36 / 0.94);
-  --line: #3b4047;
-  --text: #f1f2f3;
-  --muted: #a9b0b8;
-  --paint: #f5b81f;
-  --mild: #ffd84d;
-  --bad: #ff9130;
-  --severe: #ff4d4d;
-  --repaired: #4ade80;
-  color-scheme: dark;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sign: #005b8c;
+  --sign-dark: #00466c;
+  --ink: #1c2733;
+  --muted: #56616d;
+  --line: #d5dade;
+  --field: #eef1f3;
+  --paper: #ffffff;
+  --mild: #f0b400;
+  --bad: #d14e06;
+  --severe: #c1121c;
+  --repaired: #007a4c;
+  --narrow: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  color-scheme: light;
+  font-family: Barlow, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
 }
 
 html,
 body {
+  background: var(--field);
+  color: var(--ink);
   height: 100%;
   margin: 0;
-  background: var(--asphalt);
-  color: var(--text);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sign);
+  outline-offset: 2px;
 }

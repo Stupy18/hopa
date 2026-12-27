@@ -19,6 +19,7 @@ flowchart TB
   driver["<b>Driver</b><br/>[Person]<br/>Reports where the car drove<br/>and what it felt"]:::person
   visitor["<b>Visitor</b><br/>[Person]<br/>Looks at the live map"]:::person
   admin["<b>Admin</b><br/>[Person]<br/>Runs the simulator,<br/>asks for reports"]:::person
+  guest["<b>Guest</b><br/>[Person]<br/>Shakes a phone<br/>to hit a pothole"]:::person
   hopa["<b>Hopa</b><br/>[Software system]<br/>Finds potholes from the movement of cars,<br/>shows them live and notices repairs"]:::system
   osm["<b>OpenStreetMap, Overpass API</b><br/>[External system]<br/>Streets of Cluj"]:::external
   tiles["<b>OpenFreeMap</b><br/>[External system]<br/>Background map"]:::external
@@ -26,6 +27,7 @@ flowchart TB
   driver -->|"sends drives<br/>[REST]"| hopa
   visitor -->|"watches<br/>[web browser]"| hopa
   admin -->|"controls<br/>[web browser]"| hopa
+  guest -->|"shakes<br/>[phone browser]"| hopa
   hopa -->|"downloads streets once<br/>[HTTPS]"| osm
   hopa -->|"browser loads map tiles<br/>[HTTPS]"| tiles
 
@@ -34,7 +36,7 @@ flowchart TB
   classDef external fill:#6b6b6b,stroke:#4d4d4d,color:#fff
 ```
 
-There is no phone app yet. The simulator plays the drivers and uses the same public API.
+The simulator plays the drivers and uses the same public API. Guests ride along in one of its cars.
 
 ## 2. C4 level 2: containers
 
@@ -46,6 +48,7 @@ flowchart TB
     web["<b>Web server and shell</b><br/>[Container: nginx, Angular]<br/>Page, load balancer,<br/>only public door"]:::container
     map["<b>Map micro frontend</b><br/>[Container: Angular, MapLibre]"]:::container
     dash["<b>Dashboard micro frontend</b><br/>[Container: Angular]<br/>Login, reports, simulator"]:::container
+    phone["<b>Phone micro frontend</b><br/>[Container: Angular]<br/>Guests shake their phone"]:::container
     gw["<b>API gateway, 2 replicas</b><br/>[Container: Spring Boot]<br/>Public REST API, JWT,<br/>WebSocket"]:::container
     sim["<b>Simulator</b><br/>[Container: Spring Boot]<br/>Cars on the streets of Cluj"]:::container
     kafka[["<b>Kafka</b><br/>[Container: event stream]<br/>drives.raw, potholes.detected"]]:::infra
@@ -63,13 +66,14 @@ flowchart TB
   user -->|"HTTP, WebSocket"| web
   web -->|"/mfe/map"| map
   web -->|"/mfe/dashboard"| dash
+  web -->|"/mfe/phone"| phone
   web -->|"/api, /ws"| gw
   sim -->|"drives [REST]"| web
   gw -->|"drives"| kafka
   gw -->|"report jobs"| rabbit
   gw -->|"queries [REST]"| road
   gw -->|"status, PDF [REST]"| rep
-  gw -->|"start, stop, repair [REST]"| sim
+  gw -->|"control, phones [REST]"| sim
   kafka -->|"drives"| det
   det -->|"potholes"| kafka
   kafka -->|"potholes"| road

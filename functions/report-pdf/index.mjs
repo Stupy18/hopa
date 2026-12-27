@@ -19,14 +19,14 @@ const MARGIN = 48;
 const WIDTH = 595.28 - 2 * MARGIN; // A4
 const MAP_HEIGHT = 300;
 const MAX_ROWS = 25;
-const INK = '#17191c';
+const INK = '#1c2733';
 const MUTED = '#5d656e';
 const LEVELS = [
-  { name: 'Severe', from: 3.5, color: '#d92b2b' },
-  { name: 'Bad', from: 2.5, color: '#e87510' },
-  { name: 'Mild', from: 0, color: '#d9a900' },
+  { name: 'Severe', from: 3.5, color: '#c1121c' },
+  { name: 'Bad', from: 2.5, color: '#d14e06' },
+  { name: 'Mild', from: 0, color: '#c99700' },
 ];
-const REPAIRED = '#1f8a4c';
+const REPAIRED = '#007a4c';
 const levelOf = (pothole) => LEVELS.find((level) => pothole.severity >= level.from);
 
 const dateTime = new Intl.DateTimeFormat('en-GB', {
@@ -142,7 +142,7 @@ function drawTable(doc, potholes, streets) {
     let x = MARGIN;
     values.forEach((value, i) => {
       const last = i === values.length - 1;
-      doc.font(font).fontSize(9).fillColor(link && last ? '#1a5fb4' : color)
+      doc.font(font).fontSize(9).fillColor(link && last ? '#005b8c' : color)
         .text(value, x, y, { width: COLUMNS[i].width - 6, height: 12, ellipsis: true, link: last ? link : undefined });
       x += COLUMNS[i].width;
     });

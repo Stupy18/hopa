@@ -8,27 +8,28 @@ const CHECK_MS = 10_000;
   selector: 'app-reports-panel',
   styleUrl: './panel.css',
   template: `
-    <button class="wide first" (click)="create()" [disabled]="busy()">Create PDF report of this map view</button>
-    @if (reports().length > 0) {
-      <ul class="reports">
-        @for (report of reports(); track report.id) {
-          <li>
-            <span>{{ time(report) }}</span>
-            @if (report.status === 'DONE') {
-              <button class="primary" (click)="download(report)">Download</button>
-            } @else {
-              <span class="note">{{ labels[report.status] }}</span>
-            }
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="note">Zoom to the part of the city you want in the report.</p>
-    }
-    <p class="note" role="status">{{ notice() }}</p>
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
+    <div class="stack">
+      <p class="note">A PDF with a map, the totals and the worst potholes of the area you see now.</p>
+      <button class="primary" (click)="create()" [disabled]="busy()">Create report</button>
+      <p role="status">{{ notice() }}</p>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (reports().length > 0) {
+        <ul class="reports">
+          @for (report of reports(); track report.id) {
+            <li>
+              <span>{{ time(report) }}</span>
+              @if (report.status === 'DONE') {
+                <button (click)="download(report)">Download</button>
+              } @else {
+                <span class="note">{{ labels[report.status] }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
   `,
 })
 export class ReportsPanel {
@@ -72,7 +73,7 @@ export class ReportsPanel {
   }
 
   protected time(report: Report): string {
-    return new Date(report.requestedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(report.requestedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   private async run(action: () => Promise<void>): Promise<void> {

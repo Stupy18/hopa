@@ -8,8 +8,11 @@ import { Remote } from './remote';
   imports: [Remote],
   templateUrl: './app.html',
   styleUrl: './app.css',
+  host: { '[class.phone]': 'isPhone' },
 })
 export class App {
+  /** Guests scan a QR code that leads to /phone. They see only the phone app. */
+  protected readonly isPhone = location.pathname.replace(/\/$/, '') === '/phone';
   protected readonly live = inject(LiveData);
   protected readonly counts = computed(() => {
     const known = [...this.live.potholes().values()];
@@ -19,7 +22,15 @@ export class App {
     return { total: all.length, mild, bad: all.length - mild - severe, severe, repaired: known.length - all.length };
   });
 
+  /** The state of the city in one sentence. */
+  protected readonly summary = computed(() => {
+    const { total, severe } = this.counts();
+    if (total === 0) return this.live.connected() ? 'No open potholes in Cluj right now' : 'Connecting to the live map';
+    const potholes = `${total} open ${total === 1 ? 'pothole' : 'potholes'} in Cluj`;
+    return severe === 0 ? potholes : `${potholes}, ${severe} of them severe`;
+  });
+
   constructor() {
-    this.live.connect();
+    if (!this.isPhone) this.live.connect();
   }
 }

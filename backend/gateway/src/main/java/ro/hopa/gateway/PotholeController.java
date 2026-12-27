@@ -16,6 +16,15 @@ public class PotholeController {
         this.services = services;
     }
 
+    @Operation(summary = "Name of the street at a place", description = "Empty when no named street is within 40 m.")
+    @GetMapping("/api/v1/streets/name")
+    public JsonNode streetName(@RequestParam("lat") double lat, @RequestParam("lon") double lon) {
+        return services.simulator().get()
+                .uri("/internal/streets/name?lat={lat}&lon={lon}", lat, lon)
+                .retrieve()
+                .body(JsonNode.class);
+    }
+
     @Operation(summary = "Potholes inside a map window",
             description = "bbox = minLon,minLat,maxLon,maxLat. The default covers Cluj-Napoca and its surroundings.")
     @GetMapping("/api/v1/potholes")

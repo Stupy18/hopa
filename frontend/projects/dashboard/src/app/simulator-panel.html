@@ -1,64 +1,76 @@
-<fieldset [disabled]="status()?.running">
-  <legend>Mode</legend>
-  <label class="choice">
-    <input type="radio" name="mode" [checked]="mode() === 'TRAFFIC'" (change)="mode.set('TRAFFIC')" />
-    Traffic: cars find hidden potholes
-  </label>
-  <label class="choice">
-    <input type="radio" name="mode" [checked]="mode() === 'RANDOM'" (change)="mode.set('RANDOM')" />
-    Random: new potholes everywhere
-  </label>
-  @if (mode() === 'TRAFFIC') {
-    <label>
-      Cars: {{ cars() }}
-      <input #c type="range" min="10" max="2000" step="10" [value]="cars()" (input)="cars.set(c.valueAsNumber)" />
-    </label>
-    <label>
-      Speed: {{ speed() }}x real life
-      <input #v type="range" min="1" max="30" [value]="speed()" (input)="speed.set(v.valueAsNumber)" />
-    </label>
-    <label>
-      Random hidden potholes: {{ hiddenPotholes() }}
-      <input #h type="range" min="0" max="200" step="5" [value]="hiddenPotholes()" (input)="hiddenPotholes.set(h.valueAsNumber)" />
-    </label>
-  } @else {
-    <label>
-      Potholes per second: {{ potholesPerSecond() }}
-      <input #r type="range" min="1" max="20" [value]="potholesPerSecond()" (input)="potholesPerSecond.set(r.valueAsNumber)" />
-    </label>
-  }
-</fieldset>
+<div class="stack">
+  @if (status(); as s) {
+    @if (!s.roadsReady) {
+      <p class="lead">Downloading the streets of Cluj</p>
+      <p class="note">This happens only once and takes about a minute.</p>
+    } @else if (s.running) {
+      <p class="lead">
+        {{ s.mode === 'TRAFFIC' ? s.cars + ' cars are driving through Cluj' : 'New potholes appear at random places' }}
+      </p>
+      <button class="primary" (click)="stop()" [disabled]="busy()">Stop</button>
+    } @else {
+      <fieldset>
+        <div class="modes" role="radiogroup" aria-label="What to simulate">
+          <label><input type="radio" name="mode" [checked]="mode() === 'TRAFFIC'" (change)="mode.set('TRAFFIC')" />Traffic</label>
+          <label><input type="radio" name="mode" [checked]="mode() === 'RANDOM'" (change)="mode.set('RANDOM')" />Random</label>
+        </div>
+        @if (mode() === 'TRAFFIC') {
+          <p class="note">Cars drive through the city and find potholes that only the simulator knows.</p>
+          <label class="setting">
+            Cars <output>{{ cars() }}</output>
+            <input #c type="range" min="10" max="2000" step="10" [value]="cars()" (input)="cars.set(c.valueAsNumber)" />
+          </label>
+          <label class="setting">
+            Speed <output>{{ speed() }} times real life</output>
+            <input #v type="range" min="1" max="30" [value]="speed()" (input)="speed.set(v.valueAsNumber)" />
+          </label>
+          <label class="setting">
+            Hidden potholes <output>{{ hiddenPotholes() }}</output>
+            <input #h type="range" min="0" max="200" step="5" [value]="hiddenPotholes()" (input)="hiddenPotholes.set(h.valueAsNumber)" />
+          </label>
+        } @else {
+          <p class="note">New potholes appear at random places on the streets.</p>
+          <label class="setting">
+            Potholes per second <output>{{ potholesPerSecond() }}</output>
+            <input #r type="range" min="1" max="20" [value]="potholesPerSecond()" (input)="potholesPerSecond.set(r.valueAsNumber)" />
+          </label>
+        }
+      </fieldset>
+      <button class="primary" (click)="start()" [disabled]="busy()">Start</button>
+    }
 
-@if (status(); as s) {
-  @if (!s.roadsReady) {
-    <p class="note">Downloading the streets of Cluj. This happens only once.</p>
-  }
-  @if (s.mode) {
-    <dl>
-      <div><dt>Bumps sent</dt><dd>{{ s.bumpsSent }}</dd></div>
-      @if (s.mode === 'TRAFFIC') {
-        <div><dt>Hidden potholes found</dt><dd>{{ s.found }} of {{ s.hidden }}</dd></div>
-      <div><dt>On the map, but not real</dt><dd>{{ s.wrong }}</dd></div>
-      }
-    </dl>
-  }
-}
+    @if (s.mode) {
+      <dl>
+        @if (s.mode === 'TRAFFIC') {
+          <div><dt>Hidden potholes found</dt><dd>{{ s.found }} of {{ s.hidden }}</dd></div>
+          <div><dt>On the map, but not real</dt><dd>{{ s.wrong }}</dd></div>
+        }
+        <div><dt>Bumps sent</dt><dd>{{ s.bumpsSent }}</dd></div>
+      </dl>
+    }
 
-<button class="wide" [class.active]="api.placing()" (click)="api.placing.set(!api.placing())" [disabled]="busy() || !status()?.roadsReady">
-  {{ api.placing() ? 'Click on a street (or here to cancel)' : 'Place a pothole on the map' }}
-</button>
-@if (notice()) {
-  <p class="note" role="status">{{ notice() }}</p>
-}
-
-<div class="buttons">
-  @if (status()?.running) {
-    <button class="primary" (click)="stop()" [disabled]="busy()">Stop</button>
-  } @else {
-    <button class="primary" (click)="start()" [disabled]="busy() || !status()?.roadsReady">Start</button>
+    @if (confirmClear()) {
+      <p>Delete all potholes and stop the simulator?</p>
+      <div class="actions">
+        <button class="danger" (click)="clearMap()" [disabled]="busy()">Delete all</button>
+        <button (click)="confirmClear.set(false)">Keep them</button>
+      </div>
+    } @else {
+      <div class="actions">
+        <button (click)="api.placing.set(!api.placing())" [disabled]="busy() || !s.roadsReady">
+          {{ api.placing() ? 'Cancel placing' : 'Place a pothole' }}
+        </button>
+        <button (click)="confirmClear.set(true)" [disabled]="busy()">Clear map</button>
+      </div>
+    }
+    @if (api.placing()) {
+      <p role="status">Click a street on the map.</p>
+    }
   }
-  <button (click)="clearMap()" [disabled]="busy()">Clear map</button>
+  @if (notice()) {
+    <p role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
 </div>
-@if (error()) {
-  <p class="error" role="alert">{{ error() }}</p>
-}

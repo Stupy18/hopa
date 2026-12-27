@@ -1,0 +1,30 @@
+<h1>Hopa</h1>
+
+@if (!invited) {
+  <p>Scan the QR code on the big screen to join.</p>
+} @else if (!started()) {
+  <p>You ride along in a car in Cluj. Shake your phone, and the car hits a pothole.</p>
+  <button (click)="start()">Get in the car</button>
+  <p class="small">Your phone may ask for access to its motion sensor. Hopa does not ask for your location.</p>
+} @else {
+  @if (name()) {
+    <p class="you">You are <b>{{ name() }}</b></p>
+    <p class="street">{{ street() || 'Driving through Cluj' }}</p>
+    @if (sensorMissing()) {
+      <p>The motion sensor is not available on this device.</p>
+      <button (click)="tap()">Tap to hit a pothole</button>
+    } @else {
+      <p class="shake">Shake!</p>
+      <div class="bar" aria-hidden="true"><div [style.width.%]="level()"></div></div>
+    }
+  }
+  @if (problem()) {
+    <p class="small" role="status">{{ problem() }}</p>
+  }
+  @if (result()) {
+    <div class="result" role="status">
+      <b>{{ result() }}</b>
+      <span>Watch the big screen. It appears when other cars have felt it too.</span>
+    </div>
+  }
+}

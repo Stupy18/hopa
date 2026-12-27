@@ -22,6 +22,7 @@ services:
       gateway: { condition: service_healthy }
       map-mfe: { condition: service_started }
       dashboard-mfe: { condition: service_started }
+      phone-mfe: { condition: service_started }
     restart: unless-stopped
 
   # Micro frontends. The shell loads them in the browser from /mfe/map/ and /mfe/dashboard/.
@@ -35,6 +36,21 @@ services:
     build:
       context: ./frontend
       args: { APP: dashboard }
+    restart: unless-stopped
+
+  phone-mfe:
+    build:
+      context: ./frontend
+      args: { APP: phone }
+    restart: unless-stopped
+
+  # Only when asked for: a temporary public https address, because phones share their motion sensor
+  # only over https. Start it with: docker compose --profile phone up -d
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [phone]
+    command: tunnel --no-autoupdate --url http://web:80
+    depends_on: [web]
     restart: unless-stopped
 
   gateway:

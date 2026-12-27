@@ -1,6 +1,7 @@
 package ro.hopa.simulator;
 
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,19 @@ public class SimulatorController {
     }
 
     public record PlaceRequest(double lat, double lon, double severity) {
+    }
+
+    public record RideRequest(UUID phone) {
+    }
+
+    public record ShakeRequest(UUID phone, double severity) {
+    }
+
+    /** Name on the big map, and the street the car is on now. */
+    public record Ride(String name, String street) {
+    }
+
+    public record Shake(String street) {
     }
 
     public record RepairRequest(double lat, double lon) {
@@ -68,6 +82,16 @@ public class SimulatorController {
     @PostMapping("/repairs")
     public Repaired repair(@RequestBody RepairRequest request) {
         return simulator.repair(request);
+    }
+
+    @PostMapping("/rides")
+    public Ride ride(@RequestBody RideRequest request) {
+        return simulator.ride(request.phone());
+    }
+
+    @PostMapping("/shakes")
+    public Shake shake(@RequestBody ShakeRequest request) {
+        return simulator.shake(request);
     }
 
     @DeleteMapping

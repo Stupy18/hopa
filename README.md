@@ -57,6 +57,7 @@ flowchart LR
   B[Browser: shell] --> N[nginx + shell]
   N --> MM[Map micro frontend]
   N --> DM[Dashboard micro frontend]
+  N --> PM[Phone micro frontend]
   SIM[Simulator] -- REST --> N
   N -- load balancing --> G1[Gateway 1]
   N --> G2[Gateway 2]
@@ -92,6 +93,7 @@ flowchart LR
 | `frontend/projects/shell` | The page itself: layout, totals, loads the other two |
 | `frontend/projects/map` | Micro frontend: the live map |
 | `frontend/projects/dashboard` | Micro frontend: login, reports, simulator |
+| `frontend/projects/phone` | Micro frontend: the page for guests with a phone |
 | `frontend/projects/shared` | API client and live data, loaded once for all of them |
 | `infra` | nginx and database setup |
 
@@ -112,6 +114,34 @@ flowchart LR
 
 See which gateway answers: the `X-Gateway-Instance` header changes between requests to
 `http://localhost:8080/api/v1/potholes`.
+
+## Use a real phone
+
+A guest scans a QR code, rides along in a simulated car, and shakes the phone. The motion sensor measures
+how strong it was, the car hits a pothole there, and other cars confirm it. The position is simulated, the
+shake is real.
+
+Phones share their motion sensor only over https, so Hopa needs a public address for the demo:
+
+1. Set your own passwords. With the default ones, Hopa refuses every request from outside. In PowerShell:
+
+   ```powershell
+   function Secret { -join ((48..57) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }) }
+   Set-Content .env "HOPA_JWT_SECRET=$(Secret)`nHOPA_ADMIN_PASSWORD=$(Secret)`nHOPA_DRIVER_PASSWORD=$(Secret)`nHOPA_SIMULATOR_PASSWORD=$(Secret)"
+   notepad .env
+   ```
+
+2. Start Hopa with a tunnel and find the address, which ends in `trycloudflare.com`:
+
+   ```
+   docker compose --profile phone up -d --build
+   docker compose logs tunnel
+   ```
+
+3. Open that address on the big screen, log in as `admin`, start Traffic, and click **Phones**, **Invite phones**.
+
+Everyone who has the address can see the map while the tunnel runs. Stop it after the demo with
+`docker compose stop tunnel`. The address is new after every start of the tunnel.
 
 ## How a pothole is recognised
 
@@ -153,6 +183,7 @@ npm install
 npm start                 # shell on http://localhost:4200
 npm run start:map         # map alone on http://localhost:4201
 npm run start:dashboard   # dashboard alone on http://localhost:4202
+npm run start:phone       # phone page alone on http://localhost:4203
 ```
 
 Start only the one you work on. Everything else comes from Docker on port 8080.

@@ -1,6 +1,7 @@
 package ro.hopa.simulator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import ro.hopa.simulator.Geo.Point;
 import ro.hopa.simulator.RoadGraph.Node;
@@ -92,6 +94,30 @@ class SimulationTest {
         assertEquals(14, simulation.repair(spot));
         assertEquals(0, simulation.hiddenCount());
         assertEquals(0, carsThatFelt(run(simulation, 300), spot.position()));
+    }
+
+    @Test
+    void aShakenPhoneMakesAPotholeThatOtherCarsConfirm() {
+        for (int seed = 0; seed < 30; seed++) {
+            Simulation simulation = new Simulation(grid(10), 50, 0, new Random(seed));
+            UUID phone = UUID.randomUUID();
+            assertEquals("Phone 1", simulation.ride(phone, 0).name());
+            run(simulation, 20);
+            Point where = simulation.shake(phone, 4, 20_000);
+            assertEquals(1, simulation.hiddenCount());
+            assertNull(simulation.shake(phone, 4, 20_500)); // the same shake, still going on
+            assertTrue(carsThatFelt(run(simulation, 150), where) >= 3, "seed " + seed);
+        }
+    }
+
+    @Test
+    void aSilentPhoneLeavesItsCar() {
+        Simulation simulation = new Simulation(grid(10), 1, 0, new Random(1));
+        UUID first = UUID.randomUUID();
+        simulation.ride(first, 0);
+        assertNull(simulation.ride(UUID.randomUUID(), 5_000)); // the only car is taken
+        assertEquals("Phone 2", simulation.ride(UUID.randomUUID(), 30_000).name());
+        assertNull(simulation.shake(first, 4, 30_000));
     }
 
     @Test

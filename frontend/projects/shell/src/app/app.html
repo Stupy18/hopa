@@ -1,18 +1,34 @@
-<shell-remote class="map" name="map" component="PotholeMap" label="The map" />
+@if (isPhone) {
+  <shell-remote name="phone" component="Phone" label="The phone page" />
+} @else {
+  <main>
+    <shell-remote class="map" name="map" component="PotholeMap" label="The map" />
+  </main>
 
-<aside>
-  <header>
-    <h1>Hopa</h1>
-    <span class="live" [class.off]="!live.connected()">{{ live.connected() ? 'Live' : 'Connecting' }}</span>
-  </header>
-  <p class="total"><b>{{ counts().total }}</b> {{ counts().total === 1 ? 'pothole' : 'potholes' }} in Cluj</p>
-  <ul>
-    <li class="mild">Mild <b>{{ counts().mild }}</b></li>
-    <li class="bad">Bad <b>{{ counts().bad }}</b></li>
-    <li class="severe">Severe <b>{{ counts().severe }}</b></li>
-  </ul>
-  @if (counts().repaired > 0) {
-    <p class="repaired">Repaired <b>{{ counts().repaired }}</b></p>
-  }
-  <shell-remote name="dashboard" component="Dashboard" label="The dashboard" />
-</aside>
+  <aside>
+    <header>
+      <img src="icon.svg" alt="" width="44" height="40" />
+      <h1>Hopa</h1>
+      <span role="status">{{ live.connected() ? 'Live' : 'Reconnecting' }}</span>
+    </header>
+
+    <section class="summary" aria-label="Summary">
+      <p>{{ summary() }}</p>
+      @if (counts().total > 0) {
+        <div class="bar" aria-hidden="true">
+          <i class="severe" [style.flex-grow]="counts().severe"></i>
+          <i class="bad" [style.flex-grow]="counts().bad"></i>
+          <i class="mild" [style.flex-grow]="counts().mild"></i>
+        </div>
+      }
+      <ul>
+        <li class="severe">{{ counts().severe }} severe</li>
+        <li class="bad">{{ counts().bad }} bad</li>
+        <li class="mild">{{ counts().mild }} mild</li>
+        <li class="repaired">{{ counts().repaired }} repaired</li>
+      </ul>
+    </section>
+
+    <shell-remote class="panel" name="dashboard" component="Dashboard" label="The dashboard" />
+  </aside>
+}

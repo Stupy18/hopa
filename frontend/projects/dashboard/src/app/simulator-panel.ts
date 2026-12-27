@@ -13,6 +13,7 @@ export class SimulatorPanel {
   protected readonly busy = signal(false);
   protected readonly mode = signal<SimulatorMode>('TRAFFIC');
   protected readonly notice = signal('');
+  protected readonly confirmClear = signal(false);
   protected readonly cars = signal(300);
   protected readonly speed = signal(15);
   protected readonly hiddenPotholes = signal(60);
@@ -57,7 +58,7 @@ export class SimulatorPanel {
   }
 
   protected clearMap(): void {
-    if (!confirm('Stop the simulator and delete all potholes and bumps?')) return;
+    this.confirmClear.set(false);
     void this.run(async () => {
       await this.api.clearMap();
       this.show(await this.api.status());

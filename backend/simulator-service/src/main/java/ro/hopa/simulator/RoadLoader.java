@@ -59,6 +59,35 @@ public class RoadLoader {
         return streets;
     }
 
+    /** Name of the closest street within 40 m, or an empty text. */
+    String streetAt(Geo.Point place) {
+        double best = 40;
+        String name = "";
+        for (StreetController.Street street : streets) {
+            if (street.name().isEmpty()) {
+                continue;
+            }
+            for (int i = 1; i < street.points().size(); i++) {
+                Geo.Point a = toPoint(street.points().get(i - 1));
+                Geo.Point b = toPoint(street.points().get(i));
+                double length = Geo.meters(a, b);
+                if (length == 0) {
+                    continue;
+                }
+                double distance = Geo.meters(place, Geo.between(a, b, Geo.metersAlong(a, b, place) / length));
+                if (distance < best) {
+                    best = distance;
+                    name = street.name();
+                }
+            }
+        }
+        return name;
+    }
+
+    private static Geo.Point toPoint(double[] lonLat) {
+        return new Geo.Point(lonLat[1], lonLat[0]);
+    }
+
     @PostConstruct
     void loadInBackground() {
         Thread.ofVirtual().name("road-loader").start(this::loadUntilDone);

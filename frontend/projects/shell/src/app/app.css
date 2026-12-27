@@ -1,108 +1,159 @@
 :host {
-  display: block;
+  display: grid;
+  grid-template-columns: 384px minmax(0, 1fr);
   height: 100dvh;
+}
+
+:host(.phone) {
+  display: block;
+}
+
+main {
+  grid-column: 2;
+  min-height: 0;
   position: relative;
-}
-
-aside {
-  background: var(--panel);
-  border-radius: 10px;
-  box-sizing: border-box;
-  font-size: 14px;
-  left: 16px;
-  max-height: calc(100dvh - 72px);
-  overflow-y: auto;
-  padding: 16px 18px;
-  position: absolute;
-  top: 16px;
-  width: min(300px, calc(100vw - 32px));
-}
-
-header {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-}
-
-h1 {
-  color: var(--paint);
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.live {
-  align-items: center;
-  color: var(--muted);
-  display: flex;
-  gap: 6px;
-}
-
-.live::before {
-  background: #4ade80;
-  border-radius: 50%;
-  content: '';
-  height: 8px;
-  width: 8px;
-}
-
-.live.off::before {
-  background: var(--muted);
-}
-
-.total {
-  margin: 10px 0 12px;
-}
-
-.total b {
-  font-size: 30px;
-  font-variant-numeric: tabular-nums;
-}
-
-ul {
-  display: flex;
-  justify-content: space-between;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-li::before,
-.repaired::before {
-  background: currentColor;
-  border-radius: 50%;
-  content: '';
-  display: inline-block;
-  height: 10px;
-  margin-right: 6px;
-  width: 10px;
-}
-
-li b,
-.repaired b {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.mild {
-  color: var(--mild);
-}
-
-.bad {
-  color: var(--bad);
-}
-
-.severe {
-  color: var(--severe);
-}
-
-.repaired {
-  color: var(--repaired);
-  margin: 8px 0 0;
 }
 
 .map {
   display: block;
   height: 100%;
+}
+
+aside {
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+}
+
+/* A direction sign: flat blue plate with a white line just inside its edge. */
+header {
+  align-items: center;
+  background: var(--sign);
+  border-radius: 8px;
+  color: #fff;
+  display: flex;
+  gap: 14px;
+  margin: 12px 12px 0;
+  outline: 2px solid #fff;
+  outline-offset: -7px;
+  padding: 18px 20px;
+}
+
+h1 {
+  flex: 1;
+  font: 700 34px/1 var(--narrow);
+  margin: 0;
+}
+
+header span {
+  font-weight: 500;
+}
+
+.summary {
+  border-bottom: 1px solid var(--line);
+  padding: 20px 20px 18px;
+}
+
+.summary p {
+  font: 600 22px/1.25 var(--narrow);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  margin-top: 16px;
+}
+
+.bar i {
+  background: var(--level);
+  flex-basis: 0;
+  transition: flex-grow 0.4s;
+}
+
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  gap: 4px 16px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+li {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+/* The same dots as on the map. */
+li::before {
+  background: var(--level);
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  box-sizing: border-box;
+  content: '';
+  height: 12px;
+  width: 12px;
+}
+
+li.repaired::before {
+  background: var(--paper);
+  border: 3px solid var(--repaired);
+}
+
+.severe {
+  --level: var(--severe);
+}
+
+.bad {
+  --level: var(--bad);
+}
+
+.mild {
+  --level: var(--mild);
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 48dvh auto;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  main,
+  aside {
+    grid-column: 1;
+  }
+
+  main {
+    grid-row: 1;
+  }
+
+  aside {
+    border: 0;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar i {
+    transition: none;
+  }
 }

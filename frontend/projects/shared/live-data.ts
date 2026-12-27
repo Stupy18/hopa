@@ -1,5 +1,5 @@
 import { Service, signal } from '@angular/core';
-import { LiveMessage, Pothole, ReportStatus } from './models';
+import { LiveMessage, Pothole, ReportStatus, Rider } from './models';
 
 const RECONNECT_MS = 2000;
 
@@ -9,11 +9,20 @@ export class LiveData {
   readonly connected = signal(false);
   readonly potholes = signal<ReadonlyMap<string, Pothole>>(new Map());
   readonly cars = signal<[number, number][]>([]);
+  readonly riders = signal<Rider[]>([]);
 
   /** Called when a pothole appears, also when a repaired one comes back. */
   onNewPothole: (pothole: Pothole) => void = () => {};
   onHits: (places: [number, number][]) => void = () => {};
+  /** Shows a pothole on the map. Filled in by the map. */
+  focus: (pothole: Pothole) => void = () => {};
   onReport: (id: string, status: ReportStatus) => void = () => {};
+
+  /** Street names by pothole id. An empty text means that the street has no name. */
+  readonly streets = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly askedStreets = new Set<string>();
+  private streetQueue: Pothole[] = [];
+  private streetRequests = 0;
 
   private readonly byId = new Map<string, Pothole>();
   private publishScheduled = false;
@@ -38,8 +47,34 @@ export class LiveData {
     socket.onclose = () => {
       this.connected.set(false);
       this.cars.set([]);
+      this.riders.set([]);
       setTimeout(() => this.open(), RECONNECT_MS);
     };
+  }
+
+  /** Looks up the names that are not known yet, a few at a time. */
+  loadStreets(potholes: Pothole[]): void {
+    const unknown = potholes.filter((p) => !this.askedStreets.has(p.id));
+    unknown.forEach((p) => this.askedStreets.add(p.id));
+    this.streetQueue.push(...unknown);
+    while (this.streetRequests < 4 && this.streetQueue.length > 0) void this.loadNextStreets();
+  }
+
+  private async loadNextStreets(): Promise<void> {
+    this.streetRequests++;
+    for (let p = this.streetQueue.shift(); p; p = this.streetQueue.shift()) {
+      const { id, lat, lon } = p;
+      try {
+        const response = await fetch(`/api/v1/streets/name?lat=${lat}&lon=${lon}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { name } = (await response.json()) as { name: string };
+        this.streets.update((known) => new Map(known).set(id, name));
+      } catch {
+        // Ask again later, for example when the streets have been downloaded.
+        setTimeout(() => this.askedStreets.delete(id), 10_000);
+      }
+    }
+    this.streetRequests--;
   }
 
   private async loadAll(): Promise<void> {
@@ -72,6 +107,9 @@ export class LiveData {
       }
       case 'cars':
         this.cars.set(message.data);
+        break;
+      case 'riders':
+        this.riders.set(message.data);
         break;
       case 'hits':
         this.onHits(message.data);

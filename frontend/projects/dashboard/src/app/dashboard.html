@@ -1,18 +1,22 @@
-@if (!api.loggedIn()) {
-  <details>
-    <summary>Log in</summary>
-    <app-login-form />
-  </details>
-} @else {
-  <details open>
-    <summary>Reports</summary>
-    <app-reports-panel />
-  </details>
-  @if (api.isAdmin()) {
-    <details>
-      <summary>Simulator</summary>
-      <app-simulator-panel />
-    </details>
+<nav aria-label="Panel">
+  @for (tab of tabs(); track tab) {
+    <button [attr.aria-current]="open() === tab ? 'page' : null" (click)="open.set(tab)">{{ tab }}</button>
   }
-  <button class="logout" (click)="api.logout()">Log out</button>
+</nav>
+
+<div class="content">
+  <app-pothole-list [hidden]="open() !== 'Potholes'" />
+  @if (!api.loggedIn()) {
+    <app-login-form [hidden]="open() !== 'Log in'" />
+  } @else {
+    <app-reports-panel [hidden]="open() !== 'Reports'" />
+    @if (api.isAdmin()) {
+      <app-simulator-panel [hidden]="open() !== 'Simulator'" />
+      <app-phone-panel [hidden]="open() !== 'Phones'" />
+    }
+  }
+</div>
+
+@if (api.loggedIn()) {
+  <footer><button (click)="logout()">Log out</button></footer>
 }

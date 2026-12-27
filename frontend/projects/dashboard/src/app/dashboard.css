@@ -1,25 +1,67 @@
-details {
-  border-top: 1px solid var(--line);
-  margin-top: 14px;
-  padding-top: 12px;
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-summary {
+nav {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 20px;
+  padding: 0 20px;
+}
+
+nav button {
+  background: none;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  color: var(--muted);
   cursor: pointer;
+  font: 500 16px/1 Barlow, sans-serif;
+  padding: 16px 0 12px;
+}
+
+nav button:hover {
+  color: var(--ink);
+}
+
+nav button[aria-current] {
+  border-color: var(--sign);
+  color: var(--ink);
   font-weight: 600;
 }
 
-details[open] summary {
-  margin-bottom: 12px;
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.logout {
+.content > * {
+  display: block;
+}
+
+.content > :not(app-pothole-list) {
+  padding: 20px;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  padding: 10px 20px;
+}
+
+footer button {
   background: none;
   border: 0;
   color: var(--muted);
   cursor: pointer;
   font: inherit;
-  margin-top: 14px;
   padding: 4px 0;
+}
+
+footer button:hover {
+  color: var(--ink);
   text-decoration: underline;
 }

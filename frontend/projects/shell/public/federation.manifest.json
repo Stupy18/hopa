@@ -1,4 +1,5 @@
 {
   "map": "/mfe/map/remoteEntry.json",
-  "dashboard": "/mfe/dashboard/remoteEntry.json"
+  "dashboard": "/mfe/dashboard/remoteEntry.json",
+  "phone": "/mfe/phone/remoteEntry.json"
 }

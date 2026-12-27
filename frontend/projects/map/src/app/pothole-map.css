@@ -18,7 +18,7 @@ app-pothole-map .map {
   content: '';
   position: absolute;
   inset: 0;
-  border: 3px solid var(--paint);
+  border: 3px solid var(--severe);
   border-radius: 50%;
   animation: ripple 1.2s ease-out 3 both;
 }
@@ -34,7 +34,7 @@ app-pothole-map .map {
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid #fff;
+  border: 2px solid var(--sign);
   border-radius: 50%;
   animation: ripple 0.7s ease-out both;
 }
@@ -44,7 +44,7 @@ app-pothole-map .map {
   box-sizing: border-box;
   width: 34px;
   height: 34px;
-  border: 2px dashed var(--paint);
+  border: 2px dashed var(--ink);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -69,41 +69,39 @@ app-pothole-map .map {
 }
 
 .maplibregl-popup-content {
-  background: var(--panel);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 12px 32px 12px 14px;
-  font: 14px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgb(28 39 51 / 0.18);
+  color: var(--ink);
+  font: 15px/1.45 Barlow, sans-serif;
+  min-width: 190px;
+  padding: 14px 40px 14px 16px;
 }
 
 .maplibregl-popup-content strong {
   display: block;
-  font-size: 15px;
-}
-
-.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
-  border-top-color: var(--panel);
-}
-
-.maplibregl-popup-anchor-top .maplibregl-popup-tip {
-  border-bottom-color: var(--panel);
+  font: 600 19px/1.25 var(--narrow);
+  margin-bottom: 4px;
 }
 
 .maplibregl-popup-close-button {
-  color: var(--text);
-  width: 28px;
-  height: 28px;
-  font-size: 18px;
+  color: var(--muted);
+  font-size: 20px;
+  height: 36px;
+  width: 36px;
 }
 
 .maplibregl-popup-content button:not(.maplibregl-popup-close-button) {
-  background: var(--paint);
+  background: var(--sign);
   border: 0;
   border-radius: 6px;
-  color: var(--asphalt);
+  color: #fff;
   cursor: pointer;
   font: inherit;
   font-weight: 600;
-  margin-top: 8px;
-  padding: 6px 10px;
+  margin-top: 10px;
+  padding: 8px 14px;
+}
+
+.maplibregl-popup-content button:not(.maplibregl-popup-close-button):hover {
+  background: var(--sign-dark);
 }

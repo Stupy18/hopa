@@ -2,15 +2,16 @@ import { Component, DestroyRef, ElementRef, ViewEncapsulation, afterNextRender, 
 import { GeoJSONSource, Map as MapLibre, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import type { ExpressionSpecification } from 'maplibre-gl';
 import { Api, LiveData, BAD_FROM, Pothole, SEVERE_FROM, severityName } from '@hopa/shared';
+import { BAD, INK, MILD, REPAIRED, SEVERE, SIGN } from './colors';
 
-/** Free OpenStreetMap-based map, no key needed. Other styles: positron, bright, liberty, fiord. */
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+/** Free OpenStreetMap-based map, no key needed. Pale, so the potholes stand out. */
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const CLUJ: [number, number] = [23.5899, 46.7694];
 const MAX_RIPPLES = 30;
 const MAX_HITS = 60;
 
 const colorBy = (property: string): ExpressionSpecification => [
-  'step', ['get', property], '#ffd84d', BAD_FROM, '#ff9130', SEVERE_FROM, '#ff4d4d',
+  'step', ['get', property], MILD, BAD_FROM, BAD, SEVERE_FROM, SEVERE,
 ];
 
 @Component({
@@ -45,12 +46,32 @@ export class PotholeMap {
       this.refreshPopup(potholes);
     });
 
+    // The street name may arrive after the popup was opened.
+    effect(() => {
+      const streets = this.live.streets();
+      const title = this.popup?.view.getElement()?.querySelector('strong');
+      const name = this.popup && streets.get(this.popup.pothole.id);
+      if (title && name) title.textContent = name;
+    });
+
     effect(() => {
       const cars = this.live.cars();
       this.map()?.getSource<GeoJSONSource>('cars')?.setData({
         type: 'Feature',
         geometry: { type: 'MultiPoint', coordinates: cars },
         properties: {},
+      });
+    });
+
+    effect(() => {
+      const riders = this.live.riders();
+      this.map()?.getSource<GeoJSONSource>('riders')?.setData({
+        type: 'FeatureCollection',
+        features: riders.map((rider) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [rider.lon, rider.lat] },
+          properties: { name: rider.name },
+        })),
       });
     });
 
@@ -82,13 +103,18 @@ export class PotholeMap {
       zoom: 12.5,
       attributionControl: { compact: false },
     });
-    map.addControl(new NavigationControl(), 'bottom-right');
+    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
     map.on('load', () => {
       this.addLayers(map);
       this.addClicks(map);
       this.api.mapArea = () => {
         const bounds = map.getBounds();
         return { minLon: bounds.getWest(), minLat: bounds.getSouth(), maxLon: bounds.getEast(), maxLat: bounds.getNorth() };
+      };
+      this.live.focus = (p) => {
+        map.getContainer().scrollIntoView({ block: 'nearest' }); // on phones, the list is below the map
+        map.flyTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 16) });
+        this.openPopup(map, p);
       };
       this.live.onNewPothole = (p) => this.flash(map, [p.lon, p.lat], 'new-pothole', MAX_RIPPLES, 3600);
       this.live.onHits = (places) => {
@@ -106,15 +132,15 @@ export class PotholeMap {
     map.addSource('cars', { type: 'geojson', data: nothing });
     map.addLayer({
       id: 'cars', type: 'circle', source: 'cars',
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5], 'circle-color': '#8fd3ff', 'circle-opacity': 0.8 },
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 16, 5], 'circle-color': SIGN, 'circle-opacity': 0.6 },
     });
 
     map.addSource('repaired', { type: 'geojson', data: nothing });
     map.addLayer({
       id: 'repaired', type: 'circle', source: 'repaired',
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 7],
-        'circle-color': '#17191c', 'circle-stroke-width': 2, 'circle-stroke-color': '#4ade80',
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 6],
+        'circle-color': '#ffffff', 'circle-stroke-width': 3, 'circle-stroke-color': REPAIRED,
       },
     });
 
@@ -128,21 +154,36 @@ export class PotholeMap {
       paint: {
         'circle-color': colorBy('worst'),
         'circle-radius': ['step', ['get', 'point_count'], 15, 10, 20, 50, 27],
-        'circle-stroke-width': 6, 'circle-stroke-color': colorBy('worst'), 'circle-stroke-opacity': 0.3,
+        'circle-stroke-width': 1.5, 'circle-stroke-color': INK,
       },
     });
     map.addLayer({
       id: 'cluster-counts', type: 'symbol', source: 'potholes', filter: ['has', 'point_count'],
-      layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Regular'], 'text-size': 14, 'text-allow-overlap': true },
-      paint: { 'text-color': '#17191c' },
+      layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true },
+      // White is not readable on yellow.
+      paint: { 'text-color': ['step', ['get', 'worst'], INK, BAD_FROM, '#ffffff'] },
     });
     map.addLayer({
       id: 'potholes', type: 'circle', source: 'potholes', filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-color': colorBy('severity'),
         'circle-radius': ['interpolate', ['linear'], ['get', 'severity'], 1.2, 6, 5, 12],
-        'circle-stroke-width': 2, 'circle-stroke-color': '#17191c',
+        'circle-stroke-width': 1.5, 'circle-stroke-color': INK,
       },
+    });
+
+    map.addSource('riders', { type: 'geojson', data: nothing });
+    map.addLayer({
+      id: 'riders', type: 'circle', source: 'riders',
+      paint: { 'circle-radius': 8, 'circle-color': SIGN, 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' },
+    });
+    map.addLayer({
+      id: 'rider-names', type: 'symbol', source: 'riders',
+      layout: {
+        'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15,
+        'text-anchor': 'bottom', 'text-offset': [0, -0.9], 'text-allow-overlap': true,
+      },
+      paint: { 'text-color': SIGN, 'text-halo-color': '#ffffff', 'text-halo-width': 2.5 },
     });
   }
 
@@ -161,8 +202,7 @@ export class PotholeMap {
       if (this.api.placing()) return;
       const pothole = this.live.potholes().get(event.features?.[0]?.properties['id']);
       if (!pothole) return;
-      const view = new Popup().setLngLat([pothole.lon, pothole.lat]).setDOMContent(this.describe(pothole)).addTo(map);
-      this.popup = { pothole, view };
+      this.openPopup(map, pothole);
     });
     for (const layer of ['clusters', 'potholes', 'repaired']) {
       map.on('mouseenter', layer, () => {
@@ -172,6 +212,16 @@ export class PotholeMap {
         if (!this.api.placing()) map.getCanvas().style.cursor = '';
       });
     }
+  }
+
+  private openPopup(map: MapLibre, pothole: Pothole): void {
+    this.popup?.view.remove();
+    this.live.loadStreets([pothole]);
+    const view = new Popup({ maxWidth: '300px', offset: 12 })
+      .setLngLat([pothole.lon, pothole.lat])
+      .setDOMContent(this.describe(pothole))
+      .addTo(map);
+    this.popup = { pothole, view };
   }
 
   /** Closes the popup when its pothole was deleted, and rewrites it when it was repaired or came back. */
@@ -188,7 +238,7 @@ export class PotholeMap {
   }
 
   private describe(pothole: Pothole): HTMLElement {
-    const box = describe(pothole);
+    const box = describe(pothole, this.live.streets().get(pothole.id));
     if (this.api.isAdmin() && pothole.status === 'ACTIVE') {
       const button = document.createElement('button');
       const message = document.createElement('div');
@@ -235,23 +285,22 @@ function toPoints(potholes: Pothole[]): Parameters<GeoJSONSource['setData']>[0] 
   };
 }
 
-function describe(pothole: Pothole): HTMLElement {
+function describe(pothole: Pothole, street?: string): HTMLElement {
   const box = document.createElement('div');
   const title = document.createElement('strong');
-  const repaired = pothole.status === 'REPAIRED';
-  title.textContent = repaired ? 'Repaired' : `${severityName(pothole.severity)} pothole`;
+  title.textContent = street || 'Unnamed road';
   box.append(title);
-  const time = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-  const lines = repaired
-    ? [`Since: ${time(pothole.changedAt)}`, `First seen: ${time(pothole.firstSeen)}`]
-    : [
-        `Impact: ${pothole.severity.toFixed(1)} g on average`,
-        `Felt by ${pothole.reports} of ${pothole.passes} cars`,
-        `Since: ${time(pothole.changedAt)}`,
-        `Last felt: ${time(pothole.lastSeen)}`,
-      ];
-  if (pothole.timesRepaired > (repaired ? 1 : 0)) {
-    lines.push(repaired ? `Repaired ${pothole.timesRepaired} times` : `Came back after ${pothole.timesRepaired} repair(s)`);
+  const time = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const lines =
+    pothole.status === 'REPAIRED'
+      ? [`Repaired since ${time(pothole.changedAt)}`]
+      : [
+          `${severityName(pothole.severity)}, ${pothole.severity.toFixed(1)} g on average`,
+          `Felt by ${pothole.reports} of ${pothole.passes} cars`,
+          `Here since ${time(pothole.changedAt)}`,
+        ];
+  if (pothole.timesRepaired > 0) {
+    lines.push(pothole.timesRepaired === 1 ? 'Repaired once' : `Repaired ${pothole.timesRepaired} times`);
   }
   for (const line of lines) {
     const row = document.createElement('div');

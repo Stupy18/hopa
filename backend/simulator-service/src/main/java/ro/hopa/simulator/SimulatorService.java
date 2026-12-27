@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -28,6 +29,9 @@ import ro.hopa.simulator.SimulatorController.PlaceRequest;
 import ro.hopa.simulator.SimulatorController.Placed;
 import ro.hopa.simulator.SimulatorController.RepairRequest;
 import ro.hopa.simulator.SimulatorController.Repaired;
+import ro.hopa.simulator.SimulatorController.Ride;
+import ro.hopa.simulator.SimulatorController.Shake;
+import ro.hopa.simulator.SimulatorController.ShakeRequest;
 import ro.hopa.simulator.SimulatorController.StartRequest;
 import ro.hopa.simulator.SimulatorController.Status;
 
@@ -66,6 +70,8 @@ public class SimulatorService {
     private final List<PlaceRequest> placed = new CopyOnWriteArrayList<>();
     private Run current;
     private boolean running;
+    /** Only used on the clock thread. */
+    private boolean ridersShown;
 
     public SimulatorService(RoadLoader roadLoader, GatewayClient gateway, StringRedisTemplate redis, ObjectMapper json) {
         this.roadLoader = roadLoader;
@@ -96,7 +102,10 @@ public class SimulatorService {
             running = false;
             current.timer.cancel(false);
             // On the clock thread, so it comes after the last tick.
-            clock.execute(() -> publishCars(List.of()));
+            clock.execute(() -> {
+                publishCars(List.of());
+                publishRiders(List.of());
+            });
         }
     }
 
@@ -138,8 +147,35 @@ public class SimulatorService {
         return new Repaired(carsSent);
     }
 
+    /** Called every few seconds by each phone. */
+    public Ride ride(UUID phone) {
+        Run run = trafficOrRefuse();
+        Simulation.RiderPosition rider = onClockThread(() -> run.simulation.ride(phone, System.currentTimeMillis()));
+        if (rider == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "All cars are taken. Try again in a moment.");
+        }
+        return new Ride(rider.name(), roadLoader.streetAt(rider.position()));
+    }
+
+    public Shake shake(ShakeRequest request) {
+        Run run = trafficOrRefuse();
+        Geo.Point where = onClockThread(
+                () -> run.simulation.shake(request.phone(), request.severity(), System.currentTimeMillis()));
+        if (where == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Too fast. Wait a second and shake again.");
+        }
+        return new Shake(roadLoader.streetAt(where));
+    }
+
+    private synchronized Run trafficOrRefuse() {
+        if (!running || current.request.mode() != Mode.TRAFFIC) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Waiting for traffic to start on the big screen.");
+        }
+        return current;
+    }
+
     /** The cars belong to the clock thread, so changes to them wait for their turn there. */
-    private int onClockThread(Callable<Integer> change) {
+    private <T> T onClockThread(Callable<T> change) {
         try {
             return clock.submit(change).get();
         } catch (ExecutionException e) {
@@ -189,6 +225,7 @@ public class SimulatorService {
                 drives = step.drives();
                 publishCars(run.simulation.carPositions());
                 publishHits(step.hits());
+                publishRiders(run.simulation.riderPositions());
             } else {
                 drives = new ArrayList<>();
                 run.potholesDue += seconds * run.request.potholesPerSecond();
@@ -217,14 +254,28 @@ public class SimulatorService {
         }
     }
 
-    /** Cars and hits are only for show, so they skip Kafka and go straight to the browsers. */
+    private void publishRiders(List<Simulation.RiderPosition> riders) {
+        if (riders.isEmpty() && !ridersShown) {
+            return;
+        }
+        ridersShown = !riders.isEmpty();
+        publishLive("riders", riders.stream()
+                .map(r -> Map.of("name", r.name(), "lon", round(r.position().lon()), "lat", round(r.position().lat())))
+                .toList());
+    }
+
     private void publish(String type, List<Geo.Point> points) {
         List<double[]> positions = points.stream()
                 .map(p -> new double[] {round(p.lon()), round(p.lat())})
                 .toList();
+        publishLive(type, positions);
+    }
+
+    /** Cars, hits and phones are only for show, so they skip Kafka and go straight to the browsers. */
+    private void publishLive(String type, List<?> data) {
         try {
             redis.convertAndSend(Topics.LIVE_CHANNEL,
-                    json.writeValueAsString(Map.of("type", type, "data", positions)));
+                    json.writeValueAsString(Map.of("type", type, "data", data)));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

@@ -23,6 +23,17 @@ public class StreetController {
         }
     }
 
+    public record StreetName(String name) {
+    }
+
+    @GetMapping("/internal/streets/name")
+    public StreetName name(@RequestParam("lat") double lat, @RequestParam("lon") double lon) {
+        if (loader.roads().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The streets are still being downloaded");
+        }
+        return new StreetName(loader.streetAt(new Geo.Point(lat, lon)));
+    }
+
     @GetMapping("/internal/streets")
     public List<Street> streets(@RequestParam("minLon") double minLon,
                                 @RequestParam("minLat") double minLat,

@@ -21,8 +21,16 @@ export type LiveMessage =
   | { type: 'cars'; data: [lon: number, lat: number][] }
   /** Places where a simulated car has just felt something. */
   | { type: 'hits'; data: [lon: number, lat: number][] }
+  /** Guests with a phone who ride along in a simulated car. */
+  | { type: 'riders'; data: Rider[] }
   | { type: 'report'; data: { id: string; status: ReportStatus } }
   | { type: 'reset' };
+
+export interface Rider {
+  name: string;
+  lon: number;
+  lat: number;
+}
 
 /** QUEUED exists only in the browser, until a worker has taken the job. */
 export type ReportStatus = 'QUEUED' | 'WORKING' | 'DONE' | 'FAILED';

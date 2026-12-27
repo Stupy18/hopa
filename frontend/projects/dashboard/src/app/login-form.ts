@@ -9,10 +9,10 @@ import { Api } from '@hopa/shared';
       <label>Username <input #username autocomplete="username" required /></label>
       <label>Password <input #password type="password" autocomplete="current-password" required /></label>
       <button class="primary" [disabled]="busy()">Log in</button>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
     </form>
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
   `,
 })
 export class LoginForm {
