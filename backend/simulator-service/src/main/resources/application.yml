@@ -1,0 +1,28 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: simulator-service
+  mvc:
+    problemdetails:
+      enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:16379}
+
+hopa:
+  api-url: ${API_URL:http://localhost:8080}
+  username: simulator
+  password: ${HOPA_SIMULATOR_PASSWORD:simulator}
+  roads:
+    file: ${ROADS_FILE:roads-cluj.json}
+    # Tried in this order, separated by commas.
+    servers: https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter
+    # Streets inside the box south,west,north,east.
+    query: >-
+      [out:json][timeout:90];
+      way["highway"~"^(trunk|primary|secondary|tertiary|residential|unclassified|living_street)$"]
+      (46.735,23.515,46.800,23.680);
+      out geom;

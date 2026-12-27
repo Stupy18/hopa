@@ -1,0 +1,21 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: roadmap-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/roadmap}
+    username: ${DB_USER:hopa}
+    password: ${DB_PASSWORD:hopa}
+  sql:
+    init:
+      mode: always
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:16379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:19092}
+    consumer:
+      auto-offset-reset: earliest

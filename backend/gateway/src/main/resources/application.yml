@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+  mvc:
+    problemdetails:
+      enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:16379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:19092}
+    producer:
+      properties:
+        max.block.ms: 5000 # answer 503 quickly when Kafka is down
+
+# The defaults are for local development only. Set your own values in .env before going online.
+hopa:
+  jwt-secret: ${HOPA_JWT_SECRET:local-development-secret-change-me-please}
+  users:
+    - username: admin
+      password: ${HOPA_ADMIN_PASSWORD:admin}
+      role: ADMIN
+    - username: driver
+      password: ${HOPA_DRIVER_PASSWORD:driver}
+      role: DRIVER
+    - username: simulator
+      password: ${HOPA_SIMULATOR_PASSWORD:simulator}
+      role: SIMULATOR
+  detection-url: ${DETECTION_URL:http://localhost:8081}
+  roadmap-url: ${ROADMAP_URL:http://localhost:8082}
+  simulator-url: ${SIMULATOR_URL:http://localhost:8083}

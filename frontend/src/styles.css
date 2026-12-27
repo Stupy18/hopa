@@ -1,0 +1,110 @@
+:root {
+  --asphalt: #17191c;
+  --panel: rgb(29 32 36 / 0.94);
+  --line: #3b4047;
+  --text: #f1f2f3;
+  --muted: #a9b0b8;
+  --paint: #f5b81f;
+  --mild: #ffd84d;
+  --bad: #ff9130;
+  --severe: #ff4d4d;
+  color-scheme: dark;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--asphalt);
+  color: var(--text);
+}
+
+/* Shown for a few seconds where a new pothole appears. */
+.new-pothole {
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+.new-pothole::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--paint);
+  border-radius: 50%;
+  animation: ripple 1.2s ease-out 3 both;
+}
+
+/* A simulated car has just felt something here. */
+.hit {
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.hit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  animation: ripple 0.7s ease-out both;
+}
+
+/* Placed by hand; stays around the dot once the system has found it. */
+.placed-pothole {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 2px dashed var(--paint);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-pothole::before,
+  .hit::before {
+    animation: none;
+    transform: scale(2);
+  }
+}
+
+.maplibregl-popup-content {
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 12px 32px 12px 14px;
+  font: 14px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+.maplibregl-popup-content strong {
+  display: block;
+  font-size: 15px;
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: var(--panel);
+}
+
+.maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: var(--panel);
+}
+
+.maplibregl-popup-close-button {
+  color: var(--text);
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+}

@@ -1,0 +1,174 @@
+package ro.hopa.simulator;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.Random;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.random.RandomGenerator;
+import ro.hopa.simulator.Geo.Point;
+import ro.hopa.simulator.RoadGraph.Edge;
+import ro.hopa.simulator.RoadGraph.Spot;
+
+/** Cars driving through the city. Knows the hidden "real" potholes; the rest of the system does not. */
+final class Simulation {
+    private static final double CHANCE_TO_FEEL_POTHOLE = 0.8;
+    /** Speed bumps, slammed doors, dropped phones. */
+    private static final double FALSE_ALARMS_PER_CAR_AND_SECOND = 0.0003;
+    private static final double GPS_ERROR_METERS = 3;
+    /** Not every car feels it, so a few more than the three that the detector needs. */
+    private static final int CARS_PER_PLACED_POTHOLE = 6;
+
+    record Bump(double lat, double lon, double severity, double speedKmh, String reporter) {
+    }
+
+    record HiddenPothole(Point position, double severity) {
+    }
+
+    private record OnEdge(double meters, HiddenPothole pothole) {
+    }
+
+    private record RoadKey(long from, long to) {
+    }
+
+    private static final class Car {
+        private final String name;
+        private final double speedKmh;
+        private Edge edge;
+        private double meters;
+        /** Roads to take next. When it is empty, the car drives around at random. */
+        private final Queue<Edge> route = new ArrayDeque<>();
+
+        private Car(String name, double speedKmh, Edge edge, double meters) {
+            this.name = name;
+            this.speedKmh = speedKmh;
+            this.edge = edge;
+            this.meters = meters;
+        }
+
+        private Point position() {
+            return edge.at(meters);
+        }
+    }
+
+    private final RoadGraph roads;
+    private final Random random;
+    private final List<Car> cars = new ArrayList<>();
+    // Read by the status request while the clock thread adds to it.
+    private final List<HiddenPothole> hidden = new CopyOnWriteArrayList<>();
+    private final Map<RoadKey, List<OnEdge>> hiddenByRoad = new HashMap<>();
+
+    Simulation(RoadGraph roads, int carCount, int hiddenCount, Random random) {
+        this.roads = roads;
+        this.random = random;
+        for (int i = 0; i < hiddenCount; i++) {
+            Edge edge = roads.randomEdge(random);
+            hide(new Spot(edge, random.nextDouble() * edge.meters()), random.nextDouble(1.8, 5));
+        }
+        for (int i = 1; i <= carCount; i++) {
+            Edge edge = roads.randomEdge(random);
+            cars.add(new Car("car-" + i, random.nextDouble(25, 50), edge, random.nextDouble() * edge.meters()));
+        }
+    }
+
+    /** Adds a pothole to a road and sends some cars over it. Returns how many. */
+    int place(Spot spot, double severity) {
+        hide(spot, severity);
+        List<Car> chosen = new ArrayList<>(cars);
+        Collections.shuffle(chosen, random);
+        chosen = chosen.subList(0, Math.min(CARS_PER_PLACED_POTHOLE, chosen.size()));
+        for (Car car : chosen) {
+            Edge road = random.nextBoolean() ? spot.edge() : spot.edge().reversed();
+            car.route.clear();
+            car.route.addAll(roads.routeTo(road, random.nextDouble(150, 500), random));
+            car.edge = car.route.remove();
+            car.meters = 0;
+        }
+        return chosen.size();
+    }
+
+    private void hide(Spot spot, double severity) {
+        Edge edge = spot.edge();
+        double meters = spot.meters();
+        HiddenPothole pothole = new HiddenPothole(spot.position(), severity);
+        hidden.add(pothole);
+        // Stored for both driving directions.
+        long from = edge.from().id();
+        long to = edge.to().id();
+        hiddenByRoad.computeIfAbsent(new RoadKey(from, to), k -> new ArrayList<>())
+                .add(new OnEdge(meters, pothole));
+        hiddenByRoad.computeIfAbsent(new RoadKey(to, from), k -> new ArrayList<>())
+                .add(new OnEdge(edge.meters() - meters, pothole));
+    }
+
+    /** Moves every car and returns the bumps they felt on the way. */
+    List<Bump> advance(double seconds) {
+        List<Bump> bumps = new ArrayList<>();
+        for (Car car : cars) {
+            drive(car, car.speedKmh / 3.6 * seconds, bumps);
+            if (random.nextDouble() < FALSE_ALARMS_PER_CAR_AND_SECOND * seconds) {
+                bumps.add(feel(car, car.position(), random.nextDouble(1.2, 2.5)));
+            }
+        }
+        return bumps;
+    }
+
+    private void drive(Car car, double meters, List<Bump> bumps) {
+        double left = meters;
+        while (left > 0) {
+            double step = Math.min(left, car.edge.meters() - car.meters);
+            double end = car.meters + step;
+            for (OnEdge spot : hiddenByRoad.getOrDefault(new RoadKey(car.edge.from().id(), car.edge.to().id()), List.of())) {
+                boolean passed = spot.meters() >= car.meters && spot.meters() < end;
+                if (passed && random.nextDouble() < CHANCE_TO_FEEL_POTHOLE) {
+                    double severity = Math.max(1.2, spot.pothole().severity() + random.nextGaussian() * 0.3);
+                    bumps.add(feel(car, spot.pothole().position(), severity));
+                }
+            }
+            car.meters = end;
+            left -= step;
+            if (car.meters >= car.edge.meters()) {
+                car.edge = car.route.isEmpty() ? roads.next(car.edge, random) : car.route.remove();
+                car.meters = 0;
+            }
+        }
+    }
+
+    private Bump feel(Car car, Point where, double severity) {
+        Point measured = Geo.shift(where,
+                random.nextGaussian() * GPS_ERROR_METERS, random.nextGaussian() * GPS_ERROR_METERS);
+        return new Bump(measured.lat(), measured.lon(), severity, car.speedKmh, car.name);
+    }
+
+    /** A new pothole at a random place on a road: three cars hit the same spot. */
+    static List<Bump> randomPothole(RoadGraph roads, RandomGenerator random) {
+        Edge edge = roads.randomEdge(random);
+        Point where = edge.at(random.nextDouble() * edge.meters());
+        double severity = random.nextDouble(1.5, 5);
+        List<Bump> bumps = new ArrayList<>();
+        for (int car = 1; car <= 3; car++) {
+            Point measured = Geo.shift(where, random.nextDouble(-2, 2), random.nextDouble(-2, 2));
+            bumps.add(new Bump(measured.lat(), measured.lon(), severity, 40, "random-" + car));
+        }
+        return bumps;
+    }
+
+    List<Point> carPositions() {
+        return cars.stream().map(Car::position).toList();
+    }
+
+    int hiddenCount() {
+        return hidden.size();
+    }
+
+    /** How many hidden potholes the system has discovered so far. */
+    int countFound(List<Point> detected, double toleranceMeters) {
+        return (int) hidden.stream()
+                .filter(h -> detected.stream().anyMatch(d -> Geo.meters(h.position(), d) <= toleranceMeters))
+                .count();
+    }
+}

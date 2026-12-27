@@ -1,0 +1,23 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: detection-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/detection}
+    username: ${DB_USER:hopa}
+    password: ${DB_PASSWORD:hopa}
+  sql:
+    init:
+      mode: always
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:19092}
+    consumer:
+      auto-offset-reset: earliest
+
+hopa:
+  detection:
+    radius-meters: 15
+    min-reporters: 3
+    min-severity: 1.2

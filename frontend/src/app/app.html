@@ -1,0 +1,18 @@
+<app-pothole-map />
+
+<aside>
+  <header>
+    <h1>Hopa</h1>
+    <span class="live" [class.off]="!live.connected()">{{ live.connected() ? 'Live' : 'Connecting' }}</span>
+  </header>
+  <p class="total"><b>{{ counts().total }}</b> {{ counts().total === 1 ? 'pothole' : 'potholes' }} in Cluj</p>
+  <ul>
+    <li class="mild">Mild <b>{{ counts().mild }}</b></li>
+    <li class="bad">Bad <b>{{ counts().bad }}</b></li>
+    <li class="severe">Severe <b>{{ counts().severe }}</b></li>
+  </ul>
+  <details>
+    <summary>Simulator</summary>
+    <app-simulator-panel />
+  </details>
+</aside>

@@ -1,0 +1,152 @@
+name: hopa
+
+x-java-service: &java-service
+  restart: unless-stopped
+  depends_on: &infra
+    kafka: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    postgres: { condition: service_healthy }
+
+services:
+  # The only public door: serves the web app and balances requests over the gateways.
+  web:
+    build: ./frontend
+    ports:
+      - "${HOPA_PORT:-8080}:80"
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      gateway: { condition: service_healthy }
+    restart: unless-stopped
+
+  gateway:
+    <<: *java-service
+    build:
+      context: ./backend
+      args: { SERVICE: gateway }
+    deploy:
+      replicas: 2
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      DETECTION_URL: http://detection:8081
+      ROADMAP_URL: http://roadmap:8082
+      SIMULATOR_URL: http://simulator:8083
+      HOPA_JWT_SECRET: ${HOPA_JWT_SECRET:-local-development-secret-change-me-please}
+      HOPA_ADMIN_PASSWORD: ${HOPA_ADMIN_PASSWORD:-admin}
+      HOPA_DRIVER_PASSWORD: ${HOPA_DRIVER_PASSWORD:-driver}
+      HOPA_SIMULATOR_PASSWORD: ${HOPA_SIMULATOR_PASSWORD:-simulator}
+    healthcheck: &java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  detection:
+    <<: *java-service
+    build:
+      context: ./backend
+      args: { SERVICE: detection-service }
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      DB_URL: jdbc:postgresql://postgres:5432/detection
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-hopa}
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+
+  roadmap:
+    <<: *java-service
+    build:
+      context: ./backend
+      args: { SERVICE: roadmap-service }
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      DB_URL: jdbc:postgresql://postgres:5432/roadmap
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-hopa}
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+
+  simulator:
+    <<: *java-service
+    build:
+      context: ./backend
+      args: { SERVICE: simulator-service }
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      API_URL: http://web
+      ROADS_FILE: /data/roads-cluj.json
+      HOPA_SIMULATOR_PASSWORD: ${HOPA_SIMULATOR_PASSWORD:-simulator}
+    volumes:
+      - roads:/data
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: CONTROLLER://:9093,PLAINTEXT://:9092,HOST://:19092
+      # Containers use kafka:9092, programs on your PC use localhost:19092.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # The services create their topics with the right number of partitions.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xmx512m
+    ports:
+      - "127.0.0.1:19092:19092"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: hopa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hopa}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/20-hopa.sql:ro
+    healthcheck:
+      # Over TCP, because the temporary server used during initialization has no TCP port.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hopa", "-d", "roadmap"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  roads:
