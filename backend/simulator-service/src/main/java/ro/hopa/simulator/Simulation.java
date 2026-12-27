@@ -17,7 +17,7 @@ import ro.hopa.simulator.RoadGraph.Spot;
 /** Cars driving through the city. Knows the hidden "real" potholes; the rest of the system does not. */
 final class Simulation {
     private static final double CHANCE_TO_FEEL_POTHOLE = 0.8;
-    /** Speed bumps, slammed doors, dropped phones. */
+    /** Slammed doors, dropped phones, hard braking. */
     private static final double FALSE_ALARMS_PER_CAR_AND_SECOND = 0.0003;
     private static final double GPS_ERROR_METERS = 3;
     /** A phone sends its path in pieces of this length... */

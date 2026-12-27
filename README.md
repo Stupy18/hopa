@@ -108,7 +108,7 @@ flowchart LR
 | FaaS | done: `functions/report-pdf/index.mjs`, called by `ReportMaker.java` |
 | Micro frontends | done: `federation.config.mjs` in each app, `shell/src/app/remote.ts` (Native Federation) |
 | UML and C4 diagrams | done: [docs/architecture.md](docs/architecture.md) |
-| Tutorial | to do |
+| Tutorial | done: [docs/tutorial.md](docs/tutorial.md) |
 
 See which gateway answers: the `X-Gateway-Instance` header changes between requests to
 `http://localhost:8080/api/v1/potholes`.
